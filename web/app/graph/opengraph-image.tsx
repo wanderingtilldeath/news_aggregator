@@ -17,7 +17,7 @@ export default async function Image() {
           <div style={{ display: "flex", flexWrap: "wrap", marginTop: 28 }}>
             {top.map((e) => (
               <div key={e.name} style={{ fontSize: 34, marginRight: 24, marginBottom: 12, padding: "6px 18px", border: "2px solid #111", borderRadius: 999 }}>
-                {e.name} · {e.count}
+                {`${e.name} · ${e.count}`}
               </div>
             ))}
           </div>

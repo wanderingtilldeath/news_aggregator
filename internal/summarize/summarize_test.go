@@ -61,12 +61,12 @@ func TestTruncateWords(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := truncateWords(tt.in, maxBulletWords)
+			got := truncateWords(tt.in, 20)
 			if got != tt.want {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
 			if n := len(strings.Fields(strings.TrimSuffix(got, "…"))); n > maxExtractWords {
-				t.Errorf("%d words, limit %d", n, maxBulletWords)
+				t.Errorf("%d words, limit %d", n, maxExtractWords)
 			}
 		})
 	}

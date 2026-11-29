@@ -627,7 +627,7 @@ Maintained by `/ledger-update`. Seeded by `/onboard`. One entry per subsystem; e
 
 ### Masthead and sections bar
 - **Status**: Modified
-- **Last Updated**: 2026-11-29 (5204412, uncommitted)
+- **Last Updated**: 2026-11-29 (c000cd7, uncommitted)
 - **Entry Points / Key Files**:
   - `web/components/site.tsx`: `Masthead` (date, logo, streak badge, weather), `SectionBar`
   - `web/components/streak-badge.tsx`, `web/lib/streak.ts`: the flame and day count; `.streak-badge` in `web/app/globals.css`
@@ -635,7 +635,7 @@ Maintained by `/ledger-update`. Seeded by `/onboard`. One entry per subsystem; e
   - `web/components/search-box.tsx`: search field; `/` focuses it from anywhere outside a text field
   - `web/components/account-link.tsx`: "Log in" link, or the avatar menu (name hidden, `aria-label` carries it)
   - `web/app/globals.css`: `.mast-center`, `.bar-mark`, `.bar-sep`, `.search-key`, `.nav-account`
-- **Implementation Summary**: The bar is sticky. Its bird mark is always in the layout and animates its width, so nothing jumps. A divider separates the page menus from the personal tools (search, Notepad, Log in, theme). Dark mode uses a 3px accent rule above the nameplate. The divider and bar mark are hidden on phones. The Log in link shares the Notepad link's type style. The right of the nameplate starts with a flame and the reader's day streak (`StreakBadge`, from the first day), which pops in once when a page opens (no animation for reduced motion); it reads `pp-streak` and calls `touchStreak`, so any visit counts for the day. The masthead scrolls away, so the badge is not in the sticky bar.
+- **Implementation Summary**: The bar is sticky. Its bird mark is always in the layout and animates its width, so nothing jumps. A divider separates the page menus from the personal tools (search, Notepad, Log in, theme). Dark mode uses a 3px accent rule above the nameplate. The divider and bar mark are hidden on phones. The Log in link shares the Notepad link's type style. The right of the nameplate starts with a flame and the reader's day streak (`StreakBadge`, from the first day), which pops in once when a page opens (no animation for reduced motion); it reads `pp-streak` and calls `touchStreak`, so any visit counts for the day. The masthead scrolls away, so the badge is not in the sticky bar. On the first visit of each day a popover drops from the flame (`.streak-pop`) with the day's count ("5-day streak!", or "Streak started!" on day 1): it is marked seen at once in `pp-streak-seen` (today's date), so a reload or another page that day does not show it again, and it closes after 8 seconds or with its close button; it is absolutely positioned under the badge, not fixed to the screen. Checked in a browser against a mock API: shows once, closes, no repeat on reload.
 - **Data & Schema Dependencies**: none.
 - **Production Trade-Offs**: The `/` shortcut is skipped inside inputs, textareas and editable content, and with a modifier key. Not checked in a browser.
 

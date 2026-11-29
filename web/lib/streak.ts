@@ -3,6 +3,10 @@ import { readLocal, writeLocal } from "@/lib/local";
 export const STREAK_KEY = "pp-streak";
 const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+// The key that remembers the day the daily streak popup was last shown.
+export const SEEN_KEY = "pp-streak-seen";
+export const todayKey = () => day(new Date());
+
 // Counts today as a visit, kept in the reader's browser as "date|count": the streak grows by one when the last
 // visit was yesterday and starts again at 1 after a gap. Calling it twice in a day changes nothing.
 export function touchStreak() {

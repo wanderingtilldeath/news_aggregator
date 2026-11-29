@@ -530,3 +530,8 @@ export async function proNoteDelete(id: string) {
 export async function proNotesImport(notes: Note[]) {
   return proFetch<{ added: number }>("/pro/notes/import", "POST", { notes: notes.map(wire) });
 }
+
+// Ask the news (Pro): an answer drawn from the stories that match the question, with the stories it read.
+export async function askNews(question: string) {
+  return proFetch<{ answer: string; sources: { title: string; url: string }[] }>("/ask", "POST", { question: question.slice(0, 300) });
+}

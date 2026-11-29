@@ -24,6 +24,7 @@ import (
 	"github.com/wanderingtilldeath/news-aggregator/internal/kind"
 	"github.com/wanderingtilldeath/news-aggregator/internal/sourcetype"
 	"github.com/wanderingtilldeath/news-aggregator/internal/store"
+	"github.com/wanderingtilldeath/news-aggregator/internal/summarize"
 	"github.com/wanderingtilldeath/news-aggregator/internal/track"
 	"github.com/wanderingtilldeath/news-aggregator/internal/urlnorm"
 )
@@ -81,7 +82,9 @@ type Deps struct {
 	// WebBase is the public address of the web site, for the "stop these posts" link.
 	TeamPoster chat.Poster
 	WebBase    string
-	Logger     *slog.Logger
+	// Asker answers POST /ask for Pro members; nil leaves the route unregistered.
+	Asker  summarize.Asker
+	Logger *slog.Logger
 }
 
 // NewHandler returns the API mux.
@@ -158,6 +161,9 @@ func NewHandler(deps Deps) http.Handler {
 		mux.HandleFunc("POST /admin/pro", s.adminGrantPro)
 		mux.HandleFunc("POST /admin/pro/revoke", s.adminRevokePro)
 	}
+	if deps.Asker != nil {
+		mux.HandleFunc("POST /ask", s.ask)
+	}
 	mux.HandleFunc("GET /pro", s.proStatus)
 	mux.HandleFunc("GET /pro/notes", s.listProNotes)
 	mux.HandleFunc("PUT /pro/notes/{id}", s.saveProNote)
@@ -196,6 +202,7 @@ type server struct {
 	signups      limiter
 	manageLinks  limiter
 	teams        limiter
+	asks         limiter
 }
 
 type createCrawlRequest struct {

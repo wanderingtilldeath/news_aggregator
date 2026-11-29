@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Postpaper: today's top stories",
+  "version": "0.1.0",
+  "description": "The day's top stories from Postpaper, one click from the toolbar.",
+  "action": { "default_popup": "popup.html", "default_title": "Postpaper" },
+  "host_permissions": ["https://www.postpaper.in/*"]
+}

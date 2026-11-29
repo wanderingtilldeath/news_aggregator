@@ -27,3 +27,8 @@ Set the project root directory to `web` and the environment variable `API_BASE_U
 - Article pictures are plain `<img>` pointing at the API's `/img/{id}` proxy. Do not switch to `next/image`: Vercel would fetch and re-optimize every picture.
 - `Cache Components` is on. Data calls use `"use cache"` with a 5 minute `cacheLife`; the page reads `searchParams` inside `<Suspense>`.
 - The old static page (`internal/api/static/index.html`) is still served by the Go API until this one matches it.
+
+## Embed and extension
+
+- Widget: `<script async src="https://www.postpaper.in/widget.js" data-count="5" data-category="tech"></script>` shows today's top stories with a "Powered by Postpaper" link. Both attributes are optional. The list comes from `GET /api/widget?n=&category=` (public, CORS open).
+- Browser extension: `extension/` is a Manifest V3 popup that reads the same route. Load it unpacked from `chrome://extensions`.

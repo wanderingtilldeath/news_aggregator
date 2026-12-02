@@ -65,8 +65,8 @@ export async function HomeView({ view, sources, now }: { view: View; sources: So
   const cats = view.track ? present.filter((c) => TRACKS[view.track].categories.includes(c)) : present;
   const detail = view.mode === "7";
   const [latest, ...sections] = await Promise.all([
-    view.track ? Promise.resolve(null) : getDigest({ days: view.days, pageSize: 40, detail, lang: view.lang }),
-    ...cats.map((c) => getDigest({ days: view.days, category: c, pageSize: 24, detail, lang: view.lang }).catch(() => null)),
+    view.track ? Promise.resolve(null) : getDigest({ days: view.days, pageSize: 40, detail }),
+    ...cats.map((c) => getDigest({ days: view.days, category: c, pageSize: 24, detail }).catch(() => null)),
   ]);
 
   // The pool the front page is built from: the newest stories overall, or, inside an edition,
@@ -223,7 +223,7 @@ export async function HomeView({ view, sources, now }: { view: View; sources: So
 
 // Section: the chosen category's articles, newest first, with its sources as filters.
 export async function SectionView({ view, sources, now }: { view: View; sources: SourceCount[]; now: number }) {
-  const body = await getDigest({ days: view.days, category: view.category, source: view.source, page: view.page, pageSize: PAGE_SIZE, detail: view.mode === "7", lang: view.lang });
+  const body = await getDigest({ days: view.days, category: view.category, source: view.source, page: view.page, pageSize: PAGE_SIZE, detail: view.mode === "7" });
   // One card per event, even when several outlets covered it (a page can then hold a few under 24).
   const items = oneEach(body.items);
   const mine = sources.filter((s) => s.category === view.category);
@@ -288,7 +288,7 @@ export async function SectionView({ view, sources, now }: { view: View; sources:
 
 // Search: a plain list of matching articles.
 export async function SearchView({ view, now }: { view: View; now: number }) {
-  const body = await getDigest({ days: view.days, q: view.q, page: view.page, pageSize: PAGE_SIZE, detail: view.mode === "7", lang: view.lang });
+  const body = await getDigest({ days: view.days, q: view.q, page: view.page, pageSize: PAGE_SIZE, detail: view.mode === "7" });
   const lastPage = body.page >= body.total_pages;
   return (
     <>

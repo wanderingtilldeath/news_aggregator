@@ -18,8 +18,7 @@ import { SITE_URL } from "@/lib/site";
 import { conceptId, mentioned } from "@/lib/concepts";
 import { keyNumbers } from "@/lib/numbers";
 import { oneEach, sameStory } from "@/lib/stories";
-import LangSwitch from "@/components/lang-switch";
-import { LANGS, langOf, SOURCE_TYPES, TRACKS, ago, catName, cleanTitle, coverageByKind, hostName, readMinutes, trackOf } from "@/lib/view";
+import { SOURCE_TYPES, TRACKS, ago, catName, cleanTitle, coverageByKind, hostName, readMinutes, trackOf } from "@/lib/view";
 
 const shortDay = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "");
 
@@ -65,14 +64,13 @@ function articleLD(it: Item, title: string, blurb: string, image: string | undef
 // One story on its own Postpaper page: the headline, our summary and the "why it matters"
 // line, and a button that goes on to the publisher's article. The text is ours (a short
 // summary), never the publisher's article, so the page points readers on rather than replacing it.
-async function Story({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function Story({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const lang = langOf((await searchParams).lang);
   await connection();
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
 
-  const it = await getStory(id, lang);
+  const it = await getStory(id);
   if (!it) notFound();
 
   const title = cleanTitle(it.title || it.url);
@@ -123,7 +121,6 @@ async function Story({ params, searchParams }: { params: Promise<{ id: string }>
           )}
           <Link href={`/?category=${encodeURIComponent(category)}`}>{catName(category)}</Link>
         </nav>
-        <LangSwitch lang={lang} href={(l) => `/story/${encodeURIComponent(id)}${l ? `?lang=${l}` : ""}`} />
 
         <h1>{title}</h1>
         <div className="byline">
@@ -153,14 +150,14 @@ async function Story({ params, searchParams }: { params: Promise<{ id: string }>
         </div>
 
         {it.why && (
-          <aside className="callout" lang={lang || undefined}>
+          <aside className="callout">
             <span className="eyebrow">Why it matters</span>
             <p><Decoded text={it.why} /></p>
           </aside>
         )}
 
         {hasExtra && (
-          <dl className="extras" aria-label="Background and what to watch" lang={lang || undefined}>
+          <dl className="extras" aria-label="Background and what to watch">
             {extra?.context && (
               <div>
                 <dt>Background</dt>
@@ -184,10 +181,10 @@ async function Story({ params, searchParams }: { params: Promise<{ id: string }>
           </dl>
         )}
 
-        <section aria-label="Summary" className="summary" lang={lang || undefined}>
+        <section aria-label="Summary" className="summary">
           <div className="summary-head">
             <h2>The short version</h2>
-            <ReadAloud text={[title, it.why, ...(readable.length ? readable : [body])].filter(Boolean).join(". ")} lang={lang ? LANGS[lang].speech : undefined} />
+            <ReadAloud text={[title, it.why, ...(readable.length ? readable : [body])].filter(Boolean).join(". ")} />
           </div>
           {whole.length >= 2 ? (
             <ul>
@@ -212,7 +209,7 @@ async function Story({ params, searchParams }: { params: Promise<{ id: string }>
         </section>
 
         {it.long && (
-          <section aria-label="In more detail" className="summary detail" lang={lang || undefined}>
+          <section aria-label="In more detail" className="summary detail">
             <h2>In more detail</h2>
             {it.long.split(/\n{2,}/).map((p, i) => (
               <p key={i}><Decoded text={p} /></p>
@@ -311,11 +308,11 @@ async function Story({ params, searchParams }: { params: Promise<{ id: string }>
   );
 }
 
-export default function Page({ params, searchParams }: PageProps<"/story/[id]">) {
+export default function Page({ params }: PageProps<"/story/[id]">) {
   return (
     <main className="content" id="view">
       <Suspense fallback={<Loading />}>
-        <Story params={params} searchParams={searchParams} />
+        <Story params={params} />
       </Suspense>
     </main>
   );

@@ -28,8 +28,6 @@ type Memory struct {
 	// enrichments holds SetEnrichment results; a key means "enriched". detailed marks SetDetail.
 	enrichments map[string]Enrichment
 	detailed    map[string]bool
-	// translations is keyed by language, then article id.
-	translations map[string]map[string]Translation
 	// stories holds SetStories results by article id.
 	stories map[string]StoryGroup
 	// posted holds channel posts by day and channel.
@@ -562,93 +560,6 @@ func (m *Memory) SetDetail(_ context.Context, urlHash string, d Detail) error {
 	m.detailed[urlHash] = true
 
 	return nil
-}
-
-func (m *Memory) PendingTranslations(_ context.Context, lang string, since time.Time, limit int) ([]UntranslatedStory, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	type scored struct {
-		u          UntranslatedStory
-		importance int
-		ts         time.Time
-		url        string
-	}
-	var found []scored
-	for hash, p := range m.pages {
-		en, enriched := m.enrichments[hash]
-		ts := p.Published
-		if ts.IsZero() {
-			ts = m.seen[hash]
-		}
-		_, done := m.translations[lang][hash]
-		if !enriched || en.Why == "" || done || !p.IsArticle || ts.Before(since) {
-			continue
-		}
-		u := UntranslatedStory{URLHash: hash, Title: p.Title, Category: cmp.Or(p.Category, "other"), Summary: slices.Clone(m.summaries[hash]), Why: en.Why, Long: en.Long}
-		if !en.Extra.Empty() {
-			x := *en.Extra
-			u.Extra = &x
-		}
-		found = append(found, scored{u, en.Importance, ts, p.URL})
-	}
-	sort.Slice(found, func(i, j int) bool {
-		if found[i].importance != found[j].importance {
-			return found[i].importance > found[j].importance
-		}
-		if !found[i].ts.Equal(found[j].ts) {
-			return found[i].ts.After(found[j].ts)
-		}
-		return found[i].url < found[j].url
-	})
-	if limit > 0 && len(found) > limit {
-		found = found[:limit]
-	}
-	out := make([]UntranslatedStory, len(found))
-	for i, f := range found {
-		out[i] = f.u
-	}
-
-	return out, nil
-}
-
-func (m *Memory) SetTranslation(_ context.Context, urlHash, lang string, t Translation) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if _, ok := m.pages[urlHash]; !ok {
-		return nil
-	}
-	if m.translations == nil {
-		m.translations = make(map[string]map[string]Translation)
-	}
-	if m.translations[lang] == nil {
-		m.translations[lang] = make(map[string]Translation)
-	}
-	t.Summary = slices.Clone(t.Summary)
-	if t.Extra.Empty() {
-		t.Extra = nil
-	} else {
-		x := *t.Extra
-		t.Extra = &x
-	}
-	m.translations[lang][urlHash] = t
-
-	return nil
-}
-
-func (m *Memory) Translations(_ context.Context, lang string, ids []string) (map[string]Translation, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	out := map[string]Translation{}
-	for _, id := range ids {
-		if t, ok := m.translations[lang][id]; ok {
-			out[id] = t
-		}
-	}
-
-	return out, nil
 }
 
 func (m *Memory) PendingImages(_ context.Context, since time.Time, limit int) ([]ImageJob, error) {

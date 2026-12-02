@@ -57,6 +57,11 @@ const botsync = merged.rounds.find((x) => x.company === "Botsync");
 assert.deepEqual([botsync?.stories.length, botsync?.stage], [2, "Series A"]);
 assert.equal(merged.other.length, 1);
 
+// An intent phrase before the verb is not part of the company name.
+const khosla = parseRound({ id: "k", title: "Khosla Ventures files to raise $6 Bn for new funds", source: "x.com", time: "" });
+assert.equal(khosla?.company, "Khosla Ventures");
+assert.equal(parseRound({ id: "k2", title: "Zepto plans to raise $450 million", source: "x.com", time: "" })?.company, "Zepto");
+
 // Display.
 assert.equal(formatAmount({ millions: 11, currency: "USD" }), "$11 Mn");
 assert.equal(formatAmount({ millions: 7.5, currency: "USD" }), "$7.5 Mn");

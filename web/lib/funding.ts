@@ -81,6 +81,8 @@ function companyBefore(head: string): string {
   let last = 0;
   for (let m = descriptor.exec(name); m; m = descriptor.exec(name)) last = m.index + m[0].length;
   name = name.slice(last).replace(/^(the|a|an)\s+/i, "").replace(/[,:;]+$/, "").trim();
+  // "Khosla Ventures files to raise $6 Bn": the words before "raise" end in an intent phrase, not the name.
+  name = name.replace(/\s+(?:(?:is|are|was)\s+)?(?:(?:files?|plans?|seeks?|looks?|aims?|sets?|set|eyes?|targets?|hopes?|wants?|in talks|(?:is|are) (?:in talks|likely|said|set|ready))\s+)+(?:to|for)?$/i, "").trim();
   // "Bengaluru-based EV charging network ChargeZone": with no descriptor word left, drop a "City-based ..." lead.
   name = name.replace(/^\S+-based\s+/i, "");
   return name.split(/\s+/).length > 6 || name.length > 60 ? "" : name;

@@ -5,6 +5,7 @@ import { Inter, Montserrat, Newsreader } from "next/font/google";
 import Sponsor from "@/components/sponsor";
 import { CaptureSource } from "@/components/source-field";
 import Toaster from "@/components/toaster";
+import Streak from "@/components/streak";
 import { SITE_URL } from "@/lib/site";
 import FloatingActions from "@/components/floating-actions";
 import NavProgress from "@/components/nav-progress";
@@ -83,6 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Sponsor />
         <SiteFooter />
         <Toaster />
+        <Streak />
         <FloatingActions />
         <SyncAccount />
         {/* Cloudflare Web Analytics: cookie-free page counts, loaded only when a token is set. */}

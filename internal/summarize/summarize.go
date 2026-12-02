@@ -19,7 +19,7 @@ import (
 const (
 	maxBullets = 5
 	// maxBulletWords caps a model-written bullet by words, so it never stops in the middle of one.
-	maxBulletWords = 20
+	maxBulletWords = 45
 	// maxExtractWords caps a bullet copied from the article. A copied sentence is kept whole, so the
 	// reader can open it in full (the page shows a short version first); the cap only stops a run-on
 	// sentence from filling the page.

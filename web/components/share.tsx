@@ -1,4 +1,5 @@
 import { SITE_URL } from "@/lib/site";
+import ShareNative from "@/components/share-native";
 
 // The marks of the three apps, drawn at 24 by 24 in the current text colour.
 const ICONS: Record<string, string> = {
@@ -42,6 +43,7 @@ export default function Share({ path, title, label = "Share", compact = false }:
     <div className="share" role="group" aria-label={label}>
       <span>{label}</span>
       {links}
+      <ShareNative text={title} url={`${SITE_URL}${path}`} />
     </div>
   );
 }

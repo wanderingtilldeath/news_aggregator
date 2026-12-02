@@ -38,8 +38,8 @@ export async function generateMetadata({ params }: PageProps<"/story/[id]">): Pr
     description: blurb || undefined,
     alternates: { canonical: `/story/${encodeURIComponent(id)}` },
     robots: thin ? { index: false, follow: true } : undefined,
-    openGraph: { type: "article", title, description: blurb || undefined, publishedTime: it.time, siteName: "Postpaper", locale: "en_IN", images: image ? [image] : undefined },
-    twitter: { card: image ? "summary_large_image" : "summary", title, description: blurb || undefined },
+    openGraph: { type: "article", title, description: blurb || undefined, publishedTime: it.time, siteName: "Postpaper", locale: "en_IN" },
+    twitter: { card: "summary_large_image", title, description: blurb || undefined },
   };
 }
 
@@ -206,6 +206,15 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
             </div>
           )}
         </section>
+
+        {it.long && (
+          <section aria-label="In more detail" className="summary detail">
+            <h2>In more detail</h2>
+            {it.long.split(/\n{2,}/).map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+          </section>
+        )}
 
         {figures.length > 0 && (
           <section className="glance" aria-label="At a glance">

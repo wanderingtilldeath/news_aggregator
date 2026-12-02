@@ -116,6 +116,7 @@ func run(ctx context.Context, stop context.CancelFunc, cfg config.Config, logger
 			Logger:       logger,
 
 			TeamPoster: teamPoster(cfg),
+			Asker:      asker(cfg),
 			WebBase:    cfg.WebBaseURL,
 
 			GoogleClientID:     cfg.GoogleClientID,
@@ -332,4 +333,15 @@ func teamPoster(cfg config.Config) chat.Poster {
 	}
 
 	return chat.Webhook{}
+}
+
+// asker is the model behind POST /ask (Pro members' questions); nil without a Gemini key, which leaves the route off.
+func asker(cfg config.Config) summarize.Asker {
+	if cfg.GeminiAPIKey == "" {
+		return nil
+	}
+	g := summarize.NewGemini(cfg.GeminiAPIKey, cfg.SummaryModel)
+	g.FallbackModel = cfg.SummaryFallbackModel
+
+	return g
 }

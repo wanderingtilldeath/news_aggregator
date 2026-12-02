@@ -5,6 +5,8 @@ import { useState } from "react";
 import type { QuizQuestion } from "@/lib/api";
 import { readLocal, writeLocal } from "@/lib/local";
 import { safeURL } from "@/lib/safe";
+import { SITE_URL } from "@/lib/site";
+import ShareNative from "@/components/share-native";
 
 export const MISSED_KEY = "pp-missed";
 const MAX_MISSED = 30;
@@ -73,6 +75,12 @@ export default function QuizPlayer({ questions, revision = false }: { questions:
             <button type="button" className="btn primary" onClick={again}>
               Try again
             </button>
+            <ShareNative
+              className="btn"
+              label="Share score"
+              text={`Postpaper news quiz ${score}/${total}\n${questions.map((q, i) => (picked[i] === q.answer ? "🟩" : "🟥")).join("")}`}
+              url={`${SITE_URL}/quiz`}
+            />
             <Link className="btn" href="/flashcards">
               Study flashcards
             </Link>

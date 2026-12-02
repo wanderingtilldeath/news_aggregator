@@ -496,6 +496,12 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
   .sec-head { margin-top: var(--s6); }
   .page { padding: var(--s7) var(--s4) var(--s8); }
 }
+/* Narrow phones: the date and the logo no longer fit side by side at full size, so the logo shrinks and, if still too wide, wraps below the date instead of covering it. */
+@media (max-width: 480px) {
+  .mast-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+  .mast-right { flex: 1 0 100%; }
+  .logo-lg { font-size: clamp(1.4rem, 7vw, 2.1rem); }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .media img.img, .btn, .sectionbar form.search input { transition: none; }

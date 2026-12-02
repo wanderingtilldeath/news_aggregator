@@ -7,6 +7,8 @@ export type ToastDetail = {
   href?: string;
   label?: string;
   undo?: () => void;
+  // How long to show it, in milliseconds (default: 4.5 s, 7 s when it offers an undo).
+  ms?: number;
 };
 
 export const TOAST_EVENT = "pp-toast";

@@ -524,8 +524,6 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .listen { display: inline-flex; align-items: center; gap: var(--s2); min-height: 34px; padding: 0 var(--s3); border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
 .listen:hover { background: var(--line); }
 .listen[aria-pressed=true] { background: var(--ink); color: var(--bg); }
-.streak-pop { position: fixed; top: var(--s5); left: 50%; transform: translateX(-50%); z-index: 70; margin: 0; padding: var(--s3) var(--s5); border-radius: 999px; background: var(--ink); color: var(--bg); font-size: var(--t-sm); box-shadow: var(--e2); pointer-events: none; animation: toast-in .25s ease-out; }
-@media print { .streak-pop { display: none !important; } }
 .summary-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s3); padding-top: var(--s3); border-top: 4px solid var(--ink); }
 .summary-head h2 { margin: 0; }
 .share { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin: var(--s5) 0; font-size: var(--t-sm); }

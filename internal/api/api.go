@@ -15,7 +15,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -498,8 +497,6 @@ func (s *server) digest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.translate(r, items)
-
 	// Images are served from our own origin (cached, no hotlink or mixed-content
 	// failures); an item with no image gets an empty string.
 	for i := range items {
@@ -655,9 +652,6 @@ func (s *server) story(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "story not found")
 		return
 	}
-	one := []store.Item{it}
-	s.translate(r, one)
-	it = one[0]
 	it.SourceType = sourcetype.For(it.Source)
 	it.Kind = kindOf(it.URL)
 	for i := range it.Also {
@@ -669,46 +663,6 @@ func (s *server) story(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	writeJSON(w, http.StatusOK, it)
-}
-
-var langParam = regexp.MustCompile(`^[a-z]{2}$`)
-
-// translate overlays the stored translation into the request's ?lang= (two lowercase letters; anything else, and "en",
-// is ignored) onto the items that have one. The summary, why line, long summary and extras are replaced only where the
-// item carries them in English, so the response keeps its shape; an item without a translation stays English, and so
-// does everything when the lookup fails.
-func (s *server) translate(r *http.Request, items []store.Item) {
-	lang := r.URL.Query().Get("lang")
-	if lang == "en" || !langParam.MatchString(lang) || len(items) == 0 {
-		return
-	}
-	ids := make([]string, len(items))
-	for i, it := range items {
-		ids[i] = it.ID
-	}
-	found, err := s.Store.Translations(r.Context(), lang, ids)
-	if err != nil {
-		s.Logger.Error("translations failed", "lang", lang, "error", err)
-		return
-	}
-	for i := range items {
-		t, ok := found[items[i].ID]
-		if !ok {
-			continue
-		}
-		if len(t.Summary) > 0 {
-			items[i].Summary = t.Summary
-		}
-		if t.Why != "" && items[i].Why != "" {
-			items[i].Why = t.Why
-		}
-		if t.Long != "" && items[i].Long != "" {
-			items[i].Long = t.Long
-		}
-		if t.Extra != nil && items[i].Extra != nil {
-			items[i].Extra = t.Extra
-		}
-	}
 }
 
 // kindOf labels a story as opinion, analysis or an explainer from its URL path ("" for a report).

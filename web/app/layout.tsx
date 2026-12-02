@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Suspense } from "react";
-import { Inter, Montserrat, Newsreader, Noto_Sans_Devanagari } from "next/font/google";
+import { Inter, Montserrat, Newsreader } from "next/font/google";
 import Sponsor from "@/components/sponsor";
 import { CaptureSource } from "@/components/source-field";
 import Toaster from "@/components/toaster";
@@ -17,7 +17,6 @@ import "./globals.css";
 // Self-hosted at build time by next/font: no request to Google when a reader opens the site.
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const brand = Montserrat({ subsets: ["latin"], variable: "--font-brand", weight: ["400", "500"], display: "swap" });
-const deva = Noto_Sans_Devanagari({ subsets: ["devanagari"], variable: "--font-deva", display: "swap" });
 const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap", style: ["normal", "italic"] });
 
 // Server actions run inside the page's function; give them room to outlast an API cold start (see post() in actions.ts).
@@ -65,7 +64,7 @@ const THEME_SCRIPT = `try{var d=document.documentElement;if(localStorage.getItem
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="dark" className={`${sans.variable} ${serif.variable} ${brand.variable} ${deva.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${sans.variable} ${serif.variable} ${brand.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_LD }} />

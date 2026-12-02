@@ -235,66 +235,6 @@ MAX_BYTES = int(os.environ.get("SNAPSHOT_MAX_BYTES", "8000000"))
 if raw_size > MAX_BYTES:
     sys.exit(f"snapshot: snapshot.json is {raw_size} bytes, over the {MAX_BYTES} limit; not publishing it")
 
-# Translations (TRANSLATE_LANGS, e.g. "hi"): one more snapshot per language, the same items with their summary, why and
-# long text taken from the API's ?lang= answer, so the Worker answers /digest?lang=hi without the origin. A story page
-# is written (stories/{id}.hi.json) only where the translation differs from the English one; the Worker falls back to
-# the English file for the rest. Without the variable nothing is written and the Worker serves English only.
-def build_language(lang):
-    translated, page = {}, 1
-    while True:
-        body, _ = get(f"/digest?days=7&detail=1&page={page}&page_size=200&lang={lang}", 60)
-        data = json.loads(body)
-        translated.update({i["id"]: i for i in data["items"]})
-        if page >= data["total_pages"]:
-            break
-        page += 1
-
-    overlaid = []
-    for item in items:
-        t = translated.get(item["id"])
-        merged = dict(item)
-        if t:
-            for key in ("summary", "why", "long"):
-                if key in t:
-                    merged[key] = t[key]
-        overlaid.append(merged)
-
-    path = f"{out}/snapshot.{lang}.json"
-    # ensure_ascii=False: Devanagari as UTF-8 is half the size of \uXXXX escapes, which counts against the size limits.
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump({**snapshot, "items": overlaid}, f, separators=(",", ":"), ensure_ascii=False)
-    size = os.path.getsize(path)
-    print(f"snapshot.{lang}.json: {size / 1e6:.2f} MB raw, {len(overlaid)} items")
-    if size > 4_000_000:
-        print(f"warning: snapshot.{lang}.json is over 4 MB; a cold Worker start may exceed the free plan's CPU limit", file=sys.stderr)
-    if size > MAX_BYTES:
-        sys.exit(f"snapshot: snapshot.{lang}.json is {size} bytes, over the {MAX_BYTES} limit; not publishing it")
-
-    def story_in(item):
-        try:
-            english = json.load(open(f"{out}/stories/{item['id']}.json"))
-            body, _ = get(f"/story/{item['id']}?lang={lang}", 30)
-            story = json.loads(body)
-            story["image"] = item["image"]
-            if story == english:
-                return 0
-            with open(f"{out}/stories/{item['id']}.{lang}.json", "w", encoding="utf-8") as f:
-                json.dump(story, f, separators=(",", ":"), ensure_ascii=False)
-            return 1
-        except Exception as err:  # the Worker falls back to the English story
-            print(f"story {lang} skipped {item['id']}: {err}", file=sys.stderr)
-            return 0
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        count = sum(pool.map(story_in, items))
-    changed = sum(1 for i in items if i["id"] in translated and translated[i["id"]].get("summary") != i.get("summary"))
-    print(f"snapshot {lang}: {changed} translated items, {count} story files")
-
-
-for lang in [l.strip().lower() for l in os.environ.get("TRANSLATE_LANGS", "").split(",") if l.strip()]:
-    if len(lang) == 2 and lang.isalpha() and lang.isascii() and lang != "en":
-        build_language(lang)
-
 with_images = sum(1 for i in items if i["image"])
 print(f"snapshot: {len(items)} items, {with_images} images, {stories} stories, {daily} data files")
 PY

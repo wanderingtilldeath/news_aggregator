@@ -6,7 +6,7 @@ const noop = () => () => {};
 
 // Reads text aloud with the browser's own speech engine: nothing is sent to a server and it costs
 // nothing. The button is not rendered where the browser has no speech support.
-export default function ReadAloud({ text, label = "Listen", lang }: { text: string; label?: string; lang?: string }) {
+export default function ReadAloud({ text, label = "Listen" }: { text: string; label?: string }) {
   const supported = useSyncExternalStore(
     noop,
     () => "speechSynthesis" in window,
@@ -27,7 +27,6 @@ export default function ReadAloud({ text, label = "Listen", lang }: { text: stri
       return;
     }
     const say = new SpeechSynthesisUtterance(text);
-    if (lang) say.lang = lang;
     say.onend = say.onerror = () => setSpeaking(false);
     synth.cancel();
     synth.speak(say);

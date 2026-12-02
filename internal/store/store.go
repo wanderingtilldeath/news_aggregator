@@ -287,26 +287,6 @@ type Detail struct {
 	Concepts []string
 }
 
-// Translation is a story's text in one language: the same fields the reader sees in English, overlaid by the API.
-// Extra is nil when the story has none.
-type Translation struct {
-	Summary []string
-	Why     string
-	Long    string
-	Extra   *Extra
-}
-
-// UntranslatedStory is an enriched article waiting for the translation pass: its English text, which is what gets translated.
-type UntranslatedStory struct {
-	URLHash  string
-	Title    string
-	Category string
-	Summary  []string
-	Why      string
-	Long     string
-	Extra    *Extra
-}
-
 // ImageCoverage is how many articles show a picture (Shown), fall back to a tile because every
 // candidate image is a shared logo (Logo), or have no image at all (None).
 type ImageCoverage struct {
@@ -542,13 +522,6 @@ type Store interface {
 	PendingDetail(ctx context.Context, since time.Time, limit int) ([]Unenriched, error)
 	// SetDetail stores an article's long summary and study cards and marks it done.
 	SetDetail(ctx context.Context, urlHash string, d Detail) error
-	// PendingTranslations returns enriched articles dated at or after since that have no translation into lang yet,
-	// most important first (newest first among equals), with their English text.
-	PendingTranslations(ctx context.Context, lang string, since time.Time, limit int) ([]UntranslatedStory, error)
-	// SetTranslation stores (or replaces) a story's translation into lang.
-	SetTranslation(ctx context.Context, urlHash, lang string, t Translation) error
-	// Translations returns the stored translations into lang of the given story ids; ids without one are absent.
-	Translations(ctx context.Context, lang string, ids []string) (map[string]Translation, error)
 	// GroupCandidates returns the articles dated at or after since, newest first, for story grouping.
 	GroupCandidates(ctx context.Context, since time.Time, limit int) ([]Candidate, error)
 	// SetStories replaces the story grouping of the articles dated at or after since: those in groups

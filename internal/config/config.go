@@ -83,11 +83,6 @@ type Config struct {
 	// LLMMaxRequests caps the bulk model requests of one run (summaries and the first enrichment stage), retries
 	// included. 0 uses the scheduler default (220), below 0 means no cap.
 	LLMMaxRequests int
-	// TranslateLangs are the languages (two-letter codes, e.g. "hi") the daily run translates the top stories into; empty
-	// turns translation off. TranslateLimit is how many stories one run translates into each.
-	TranslateLangs []string
-	TranslateLimit int
-	translateRaw   string
 	// DBLimitMB is the storage limit of the database plan, for the admin Storage table (0 shows sizes without a limit).
 	DBLimitMB int
 	// GeminiAPIKey comes from the environment only, so it never shows up in
@@ -198,8 +193,6 @@ func Load(args []string, getenv func(string) string, out io.Writer) (Config, err
 	fs.IntVar(&cfg.DBLimitMB, "db-limit-mb", env.int("DB_LIMIT_MB", 500), "storage limit of the database plan in megabytes (Neon's free tier is assumed to be 500), for the admin Storage table; 0 shows sizes without a limit (env DB_LIMIT_MB)")
 	fs.DurationVar(&cfg.LLMBudget, "llm-budget", env.duration("LLM_BUDGET", 12*time.Minute), "time one run spends on the model before the rest waits for the next run, so a slow or overloaded model cannot stretch the run (env LLM_BUDGET)")
 	fs.IntVar(&cfg.SummaryWindowDays, "summary-window-days", env.int("SUMMARY_WINDOW_DAYS", 7), "summarise articles dated within this many days; keep it at least as long as the longest period the digest page offers you (env SUMMARY_WINDOW_DAYS)")
-	fs.StringVar(&cfg.translateRaw, "translate-langs", env.str("TRANSLATE_LANGS", ""), "comma list of language codes (only hi is supported) the top stories are translated into after enrichment; empty = off (env TRANSLATE_LANGS)")
-	fs.IntVar(&cfg.TranslateLimit, "translate-limit", env.int("TRANSLATE_LIMIT", 40), "most stories one run translates into each language, most important first (env TRANSLATE_LIMIT)")
 	cfg.GeminiAPIKey = env.str("GEMINI_API_KEY", "")
 	fs.StringVar(&cfg.MailProvider, "mail-provider", env.str("MAIL_PROVIDER", "log"), "log (print mail, send nothing) or brevo (env MAIL_PROVIDER)")
 	fs.StringVar(&cfg.MailFrom, "mail-from", env.str("MAIL_FROM", ""), "sender address of emails; for brevo it must be on a domain you verified there (env MAIL_FROM)")
@@ -248,12 +241,6 @@ func Load(args []string, getenv func(string) string, out io.Writer) (Config, err
 		}
 	}
 
-	for _, l := range strings.Split(cfg.translateRaw, ",") {
-		if l = strings.ToLower(strings.TrimSpace(l)); l != "" {
-			cfg.TranslateLangs = append(cfg.TranslateLangs, l)
-		}
-	}
-
 	for _, p := range strings.Split(pathPrefixes, ",") {
 		if p = strings.TrimSpace(p); p != "" {
 			cfg.PathPrefixes = append(cfg.PathPrefixes, p)
@@ -276,8 +263,6 @@ func Load(args []string, getenv func(string) string, out io.Writer) (Config, err
 }
 
 // telegramChat matches a channel username or a numeric chat id.
-var langCode = regexp.MustCompile(`^[a-z]{2}$`)
-
 var telegramChat = regexp.MustCompile(`^(@[A-Za-z][A-Za-z0-9_]{4,31}|-?[0-9]{5,20})$`)
 
 // Validate rejects settings that cannot work.
@@ -311,14 +296,6 @@ func (c Config) Validate() error {
 	}
 	if c.LLMBudget < time.Minute {
 		errs = append(errs, errors.New("llm-budget must be at least 1m"))
-	}
-	for _, l := range c.TranslateLangs {
-		if !langCode.MatchString(l) {
-			errs = append(errs, fmt.Errorf("translate-langs entries must be two-letter language codes, got %q", l))
-		}
-	}
-	if c.TranslateLimit < 1 || c.TranslateLimit > 500 {
-		errs = append(errs, errors.New("translate-limit must be between 1 and 500"))
 	}
 	if c.ExitWhenDone && c.Seed == "" {
 		errs = append(errs, errors.New("exit-when-done needs -seed"))

@@ -135,8 +135,6 @@ export function getDigest(params: {
   // Both are answered by the origin, not the Worker snapshot.
   detail?: boolean;
   day?: string;
-  // "hi" asks for the Hindi text of the stories that have it (the rest stay English); see LANGS in lib/view.ts.
-  lang?: string;
 }) {
   const { pageSize, days, detail, day, ...rest } = params;
   const extra = { detail: detail ? "1" : undefined, day };
@@ -146,10 +144,10 @@ export function getDigest(params: {
 const STORY_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 // One story by id (the story page); null when it is gone (pages are kept about 60 days).
-export function getStory(id: string, lang?: string) {
+export function getStory(id: string) {
   // The Worker accepts only ids of this shape; a made-up one would otherwise cost a trip to the origin (and a cache entry).
   if (!STORY_ID.test(id)) return Promise.resolve(null);
-  return getJSON<Item | null>(`/story/${encodeURIComponent(id)}${lang ? `?lang=${lang}` : ""}`, true);
+  return getJSON<Item | null>(`/story/${encodeURIComponent(id)}`, true);
 }
 
 // The stories with a dated event in the next two weeks; the Worker answers it from a published file.

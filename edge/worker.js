@@ -5,8 +5,10 @@
 //                                         (/ is the news page, index.html)
 //   /digest, /digest/sources              answered here from snapshot.json for the
 //                                         1, 2 and 7 day views, detail=1 and one archive day
+//                                         (/digest?lang=hi: snapshot.hi.json, else the origin)
 //   /story/{id}                           stories/{id}.json from the assets when the snapshot has the
 //                                         story, else the origin's answer cached for six hours
+//                                         (?lang=hi: stories/{id}.hi.json, else the English file)
 //   /month                                a month's compilation from the assets (month/), else the origin
 //   /cards, /months, /concepts, /entities, /ahead  one published file each (see FILES), else the origin
 //   /history                              history.json from the assets (Today in history), else 404
@@ -31,6 +33,12 @@ const MAX_SIZE = 200;
 const STORY_TTL = 6 * 3600;
 const DAILY_TTL = 3600;
 const STORY_ID = /^[A-Za-z0-9_-]{1,128}$/;
+// A translation request (?lang=hi): two lowercase letters, like internal/api. "en" is the default text.
+const LANG = /^[a-z]{2}$/;
+const langOf = (query) => {
+  const lang = query.get('lang') || '';
+  return LANG.test(lang) && lang !== 'en' ? lang : '';
+};
 // The editions, in step with internal/track and the snapshot script; any other name goes to the
 // origin, which answers 400.
 const TRACKS = new Set(['upsc', 'engineering']);
@@ -127,7 +135,10 @@ async function fromSnapshot(url, env) {
     until = start + DAY_MS;
   }
 
-  const snapshot = await loadSnapshot(url, env);
+  // A translated /digest reads the same filters from the language's snapshot; without that file the origin answers
+  // (its database has the translations too). /digest/sources counts are the same in every language.
+  const lang = url.pathname === '/digest' ? langOf(query) : '';
+  const snapshot = await loadSnapshot(url, env, lang);
   if (!snapshot) return null;
   if (day && since < Date.parse(snapshot.generated_at) - (snapshot.days || 7) * DAY_MS) return null;
 
@@ -223,7 +234,10 @@ async function telegramWebhook(request, url, env, ctx) {
 async function storyFromAssets(url, env) {
   const id = url.pathname.slice('/story/'.length);
   if (!STORY_ID.test(id)) return null;
-  const file = await env.ASSETS.fetch(new Request(new URL(`/stories/${id}.json`, url)));
+  // The translated copy exists only for stories that have a translation; the rest are the English file.
+  const lang = langOf(url.searchParams);
+  let file = lang ? await env.ASSETS.fetch(new Request(new URL(`/stories/${id}.${lang}.json`, url))) : null;
+  if (!file?.ok) file = await env.ASSETS.fetch(new Request(new URL(`/stories/${id}.json`, url)));
   if (!file.ok) return null;
 
   return new Response(file.body, {
@@ -279,18 +293,18 @@ const categoryOf = (item) => item.category || 'other';
 // The parsed snapshot is kept for the life of the isolate: the front page makes
 // several /digest calls, and parsing a big snapshot each time would cost CPU. A
 // deploy replaces the isolate, so a new snapshot is never served stale.
-let snapshotPromise;
+const snapshotPromises = new Map(); // by language; '' is the English snapshot
 
-async function loadSnapshot(url, env) {
-  snapshotPromise ??= fetchSnapshot(url, env);
-  const snapshot = await snapshotPromise;
-  if (!snapshot) snapshotPromise = undefined; // retry next time
+async function loadSnapshot(url, env, lang = '') {
+  if (!snapshotPromises.has(lang)) snapshotPromises.set(lang, fetchSnapshot(url, env, lang));
+  const snapshot = await snapshotPromises.get(lang);
+  if (!snapshot) snapshotPromises.delete(lang); // retry next time
   return snapshot;
 }
 
-async function fetchSnapshot(url, env) {
+async function fetchSnapshot(url, env, lang) {
   try {
-    const res = await env.ASSETS.fetch(new Request(new URL('/snapshot.json', url)));
+    const res = await env.ASSETS.fetch(new Request(new URL(lang ? `/snapshot.${lang}.json` : '/snapshot.json', url)));
     if (!res.ok) return null;
 
     const snapshot = await res.json();

@@ -651,6 +651,98 @@ func (s *Postgres) SetDetail(ctx context.Context, urlHash string, d Detail) erro
 	return nil
 }
 
+func (s *Postgres) PendingTranslations(ctx context.Context, lang string, since time.Time, limit int) ([]UntranslatedStory, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT url_hash, title, `+categorySQL+`, summary, why, long_summary, extra
+		FROM pages p
+		WHERE is_article AND enriched_at IS NOT NULL AND why <> ''
+		  AND COALESCE(published_at, first_seen_at) >= $1
+		  AND NOT EXISTS (SELECT 1 FROM page_translations t WHERE t.url_hash = p.url_hash AND t.lang = $2)
+		ORDER BY importance DESC, COALESCE(published_at, first_seen_at) DESC, url
+		LIMIT $3`, since, lang, limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: pending translations: %w", err)
+	}
+	defer rows.Close()
+
+	var out []UntranslatedStory
+	for rows.Next() {
+		var u UntranslatedStory
+		var extra []byte
+		if err := rows.Scan(&u.URLHash, &u.Title, &u.Category, &u.Summary, &u.Why, &u.Long, &extra); err != nil {
+			return nil, fmt.Errorf("store: pending translations scan: %w", err)
+		}
+		u.Extra = decodeExtra(extra)
+		out = append(out, u)
+	}
+
+	return out, rows.Err()
+}
+
+func (s *Postgres) SetTranslation(ctx context.Context, urlHash, lang string, t Translation) error {
+	if t.Summary == nil {
+		t.Summary = []string{}
+	}
+	var extra []byte
+	if !t.Extra.Empty() {
+		raw, err := json.Marshal(t.Extra)
+		if err != nil {
+			return fmt.Errorf("store: encode extra: %w", err)
+		}
+		extra = raw
+	}
+	// A page pruned since PendingTranslations makes the insert a no-op instead of an error.
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO page_translations (url_hash, lang, summary, why, long_summary, extra)
+		SELECT url_hash, $2, $3, $4, $5, $6 FROM pages WHERE url_hash = $1
+		ON CONFLICT (url_hash, lang) DO UPDATE
+		SET summary = EXCLUDED.summary, why = EXCLUDED.why, long_summary = EXCLUDED.long_summary, extra = EXCLUDED.extra`,
+		urlHash, lang, t.Summary, t.Why, t.Long, extra); err != nil {
+		return fmt.Errorf("store: set translation: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Postgres) Translations(ctx context.Context, lang string, ids []string) (map[string]Translation, error) {
+	out := map[string]Translation{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT url_hash, summary, why, long_summary, extra FROM page_translations WHERE lang = $1 AND url_hash = ANY($2)`, lang, ids)
+	if err != nil {
+		return nil, fmt.Errorf("store: translations: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id string
+		var t Translation
+		var extra []byte
+		if err := rows.Scan(&id, &t.Summary, &t.Why, &t.Long, &extra); err != nil {
+			return nil, fmt.Errorf("store: translations scan: %w", err)
+		}
+		t.Extra = decodeExtra(extra)
+		out[id] = t
+	}
+
+	return out, rows.Err()
+}
+
+// decodeExtra reads a stored extra; malformed or empty JSON is nil, so a hand-edited row cannot break a page.
+func decodeExtra(raw []byte) *Extra {
+	if len(raw) == 0 {
+		return nil
+	}
+	var x Extra
+	if json.Unmarshal(raw, &x) != nil || x.Empty() {
+		return nil
+	}
+
+	return &x
+}
+
 func (s *Postgres) Validators(ctx context.Context, urlHash string) (Validators, bool, error) {
 	var v Validators
 

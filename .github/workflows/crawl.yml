@@ -41,6 +41,10 @@ jobs:
       # A request cap on top of that time: the bulk model passes (summaries, first enrichment stage) stop at this many
       # requests, retries included, so a bad day cannot use the free quota in one run. About 30 are normal.
       LLM_MAX_REQUESTS: ${{ vars.LLM_MAX_REQUESTS || '220' }}
+      # Languages the top stories are translated into after enrichment (hi = Hindi); empty turns it off. The snapshot
+      # step reads the same variable and also publishes snapshot.hi.json and the translated story files.
+      TRANSLATE_LANGS: ${{ vars.TRANSLATE_LANGS || '' }}
+      TRANSLATE_LIMIT: ${{ vars.TRANSLATE_LIMIT || '40' }}
       # How many days of pages are kept (the site shows at most 30). Lower it when the admin Storage table nears the limit.
       PAGE_RETENTION_DAYS: ${{ vars.PAGE_RETENTION_DAYS || '60' }}
       # India time, the edition day everywhere else (API, snapshot, Worker): quiz, intro and mail are stored per this day

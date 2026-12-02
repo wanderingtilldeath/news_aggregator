@@ -65,6 +65,11 @@ type Config struct {
 	ImageDelay time.Duration
 	// Poll is how often crawl progress is checked.
 	Poll time.Duration
+	// TranslateLangs are the languages the top stories are translated into after enrichment (keys of
+	// summarize.Languages); empty skips the step. TranslateLimit is how many stories one run translates into each
+	// (0 means 40).
+	TranslateLangs []string
+	TranslateLimit int
 }
 
 // Deps are the scheduler's collaborators.
@@ -74,6 +79,8 @@ type Deps struct {
 	Summarizer summarize.Summarizer
 	// Enricher adds the why line, tags, importance and long summary; nil skips that step.
 	Enricher summarize.Enricher
+	// Translator writes the stories in Config.TranslateLangs; nil skips that step.
+	Translator summarize.Translator
 	// Quizzer writes the daily quiz; nil skips that step.
 	Quizzer summarize.Quizzer
 	// Introducer writes the "Today in 60 seconds" paragraph; nil skips that step.
@@ -105,6 +112,14 @@ func New(cfg Config, deps Deps) (*Scheduler, error) {
 	}
 	if len(cfg.Sources) == 0 {
 		return nil, errors.New("scheduler: no sources")
+	}
+	for _, l := range cfg.TranslateLangs {
+		if !summarize.ValidLanguage(l) {
+			return nil, fmt.Errorf("scheduler: cannot translate into %q", l)
+		}
+	}
+	if cfg.TranslateLimit <= 0 {
+		cfg.TranslateLimit = 40
 	}
 	if cfg.Location == nil {
 		cfg.Location = time.UTC
@@ -287,6 +302,7 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 
 	s.groupStories(ctx, started)
 	enriched := s.enrichArticles(llm, started, q)
+	s.translateStories(llm, started, q)
 	s.explainConcepts(llm, q)
 	// The quiz and the intro get a short allowance of their own, but not when the quota is gone: they would
 	// only wait through their retries and fail.
@@ -406,6 +422,32 @@ func (s *Scheduler) enrichArticles(ctx context.Context, started time.Time, q *qu
 	}
 
 	return n
+}
+
+// translateStories writes the most important stories of the last week in each configured language, after
+// enrichment so there is text to translate. It follows the model quota like the detail pass: a spent or paused quota
+// skips it, a rate limit strikes it. A failure is logged and never stops the run.
+func (s *Scheduler) translateStories(ctx context.Context, started time.Time, q *quota) {
+	if s.deps.Translator == nil {
+		return
+	}
+	for _, lang := range s.cfg.TranslateLangs {
+		if !s.modelAllowed(q, false) {
+			return
+		}
+		n, err := summarize.TranslatePass(ctx, s.deps.Store, s.deps.Translator, lang, started.Add(-enrichWindow), summarize.TranslateOptions{Limit: s.cfg.TranslateLimit}, s.deps.Logger)
+		if errors.Is(err, summarize.ErrRateLimited) {
+			q.strike()
+		} else if err != nil && ctx.Err() == nil {
+			s.deps.Logger.Error("translation pass failed", "lang", lang, "error", err)
+		}
+		if n > 0 {
+			s.deps.Logger.Info("stories translated", "lang", lang, "count", n)
+		}
+		if errors.Is(err, summarize.ErrRateLimited) {
+			return
+		}
+	}
 }
 
 // makeQuizzes writes today's quiz for each track that has none, from the last

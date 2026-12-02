@@ -211,10 +211,14 @@ func newScheduler(cfg config.Config, front frontier.Frontier, pages store.Store,
 	var quizzer summarize.Quizzer
 	var introducer summarize.Introducer
 	var explainer summarize.Explainer
+	var translator summarize.Translator
 	if cfg.SummaryProvider == "gemini" || (cfg.SummaryProvider == "auto" && cfg.GeminiAPIKey != "") {
 		g := summarize.NewGemini(cfg.GeminiAPIKey, cfg.SummaryModel)
 		g.FallbackModel = cfg.SummaryFallbackModel
 		sum, enricher, quizzer, introducer, explainer = g, g, g, g, g
+		if len(cfg.TranslateLangs) > 0 {
+			translator = g
+		}
 	} else {
 		logger.Warn("no model key: gists are extractive and there is no why-it-matters line, importance, quiz or intro", "summary_provider", cfg.SummaryProvider)
 	}
@@ -231,6 +235,9 @@ func newScheduler(cfg config.Config, front frontier.Frontier, pages store.Store,
 		LLMBudget:    cfg.LLMBudget,
 		MaxRequests:  cfg.LLMMaxRequests,
 
+		TranslateLangs: cfg.TranslateLangs,
+		TranslateLimit: cfg.TranslateLimit,
+
 		SummaryBatch:   cfg.SummaryBatch,
 		SummaryWorkers: cfg.SummaryWorkers,
 		SummaryWindow:  time.Duration(cfg.SummaryWindowDays) * 24 * time.Hour,
@@ -239,6 +246,7 @@ func newScheduler(cfg config.Config, front frontier.Frontier, pages store.Store,
 		Store:      pages,
 		Summarizer: sum,
 		Enricher:   enricher,
+		Translator: translator,
 		Quizzer:    quizzer,
 		Introducer: introducer,
 		Explainer:  explainer,

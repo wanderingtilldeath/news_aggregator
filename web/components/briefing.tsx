@@ -1,5 +1,6 @@
 import { getIntro } from "@/lib/api";
 import { TRACKS, TRACK_IDS } from "@/lib/view";
+import Decoded from "./decoded";
 import ReadAloud from "./read-aloud";
 
 // "Today in 60 seconds": the day's one-paragraph briefing, one per edition. It is written once a day
@@ -19,7 +20,7 @@ export default async function Briefing({ track }: { track: string }) {
         {intros.map((i) => (
           <p key={i.id}>
             {intros.length > 1 && <b>{TRACKS[i.id].title}. </b>}
-            {i.text}
+            <Decoded text={i.text} />
           </p>
         ))}
       </div>

@@ -24,6 +24,7 @@ export const MORE: MenuGroup[] = [
       { href: "/editorials", label: "Editorials" },
       { href: "/epaper", label: "E-paper" },
       { href: "/underreported", label: "Underreported" },
+      { href: "/numbers", label: "Numbers in the news" },
     ],
   },
   {
@@ -49,6 +50,7 @@ export const FOOTER: MenuGroup[] = [
       { href: "/editorials", label: "Editorials" },
       { href: "/epaper", label: "E-paper" },
       { href: "/underreported", label: "Underreported" },
+      { href: "/numbers", label: "Numbers in the news" },
       { href: "/funding", label: "Startup funding" },
     ],
   },

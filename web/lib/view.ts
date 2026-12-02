@@ -32,7 +32,14 @@ export const MODES = ["", "1", "7"] as const;
 // score ranks a story for the lead and the top lists: importance first (an unscored story counts as 2).
 export const score = (importance?: number) => importance || 2;
 
-export type View = { days: string; category: string; source: string; q: string; page: number; track: string; mode: string };
+export type View = { days: string; category: string; source: string; q: string; page: number; track: string; mode: string; lang: string };
+
+// The languages a story can be read in besides English (the code is what the API takes as ?lang=).
+export const LANGS: Record<string, { label: string; speech: string }> = { hi: { label: "हिन्दी", speech: "hi-IN" } };
+export const langOf = (v: string | string[] | undefined) => {
+  const l = (Array.isArray(v) ? v[0] : v) ?? "";
+  return l in LANGS ? l : "";
+};
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -58,13 +65,14 @@ export function parseView(sp: SearchParams): View {
     page: Math.min(Math.max(1, parseInt(first(sp.page), 10) || 1), MAX_PAGE),
     track: TRACK_IDS.includes(first(sp.track)) ? first(sp.track) : "",
     mode: first(sp.mode) === "1" || first(sp.mode) === "7" ? first(sp.mode) : "",
+    lang: langOf(sp.lang),
   };
 }
 
 // hrefFor is the address of a view: the chosen period is kept, the rest comes from over.
 export function hrefFor(view: View, over: Partial<View> = {}) {
   // The period, edition and reading length stay; the rest comes from over.
-  const s = { days: view.days, category: "", source: "", q: "", page: 1, track: view.track, mode: view.mode, ...over };
+  const s = { days: view.days, category: "", source: "", q: "", page: 1, track: view.track, mode: view.mode, lang: view.lang, ...over };
   const p = new URLSearchParams();
   if (s.days !== DEFAULT_DAYS) p.set("days", s.days);
   if (s.category) p.set("category", s.category);
@@ -73,6 +81,7 @@ export function hrefFor(view: View, over: Partial<View> = {}) {
   if (s.page > 1) p.set("page", String(s.page));
   if (s.track) p.set("track", s.track);
   if (s.mode) p.set("mode", s.mode);
+  if (s.lang) p.set("lang", s.lang);
   const str = p.toString();
   return str ? `/?${str}` : "/";
 }

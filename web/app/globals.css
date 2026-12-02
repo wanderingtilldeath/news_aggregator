@@ -16,8 +16,8 @@
   --band: #171513; --band-ink: #f2ece4; --band-muted: #bdb5aa;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px; --s9: 104px;
   --t-xs: .75rem; --t-sm: .8125rem; --t-md: .9375rem; --t-base: 1rem; --t-lg: 1.125rem; --t-xl: 1.375rem; --t-2xl: 1.75rem; --t-3xl: 2.25rem; --t-4xl: 3.25rem;
-  --sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --serif: var(--font-serif), Georgia, "Times New Roman", serif;
+  --sans: var(--font-sans), var(--font-deva), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: var(--font-serif), var(--font-deva), Georgia, "Times New Roman", serif;
   --r-sm: 4px; --r-md: 6px; --r-lg: 8px;
   --e1: 0 1px 2px rgba(23, 21, 19, .06); --e2: 0 1px 2px rgba(23, 21, 19, .06), 0 18px 40px -22px rgba(23, 21, 19, .4);
   --wide: 1160px;
@@ -453,6 +453,34 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .also li a::after { content: " \2192"; color: var(--accent); }
 .also li span { font-size: var(--t-xs); font-weight: 600; letter-spacing: .04em; color: var(--muted); }
 
+/* ---------- language switch ---------- */
+.lang-switch { display: flex; justify-content: center; gap: var(--s4); margin: calc(-1 * var(--s3)) 0 var(--s4); font-size: var(--t-sm); font-weight: 650; }
+.lang-switch a { color: var(--muted); }
+.lang-switch a[aria-current=true] { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.lang-switch a:hover { color: var(--accent); }
+@media print { .lang-switch { display: none; } }
+
+/* ---------- numbers in the news ---------- */
+.numbers { list-style: none; margin: var(--s5) 0; padding: 0; display: grid; gap: 0; }
+.numbers li { display: grid; gap: var(--s2); padding: var(--s4) 0; border-bottom: 1px solid var(--line); }
+.numbers-title { font: 500 var(--t-lg)/1.25 var(--serif); }
+.numbers-title:hover { color: var(--accent); }
+.numbers-src { font: 600 var(--t-xs)/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.numbers-figs { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.numbers-figs p { display: grid; gap: 2px; min-width: 0; font-size: var(--t-sm); color: var(--ink-2); }
+.numbers-figs b { font: 700 var(--t-xl)/1.2 var(--serif); color: var(--ink); }
+.numbers-bar { display: block; width: 140px; max-width: 100%; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.numbers-bar i { display: block; height: 100%; background: var(--accent); }
+
+/* ---------- jargon decoder: a glossary term inside a sentence opens its definition ---------- */
+.term-wrap { display: inline; }
+.term { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: help; text-decoration: underline dotted var(--accent); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.term:hover, .term[aria-expanded=true] { color: var(--accent); }
+.term-pop { position: fixed; left: 50%; bottom: var(--s5); transform: translateX(-50%); z-index: 65; display: grid; gap: var(--s2); width: min(420px, calc(100vw - 2 * var(--s4))); padding: var(--s4); border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); box-shadow: var(--e2); font: 400 var(--t-md)/1.5 var(--sans); text-align: left; letter-spacing: 0; text-transform: none; }
+.term-pop b { font: 700 var(--t-sm)/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.term-pop a { font-size: var(--t-sm); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+@media print { .term { text-decoration: none; } .term-pop { display: none; } }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .front { grid-template-columns: minmax(0, 1fr); }
@@ -495,6 +523,12 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
   .banner { padding: var(--s6) var(--s4); }
   .sec-head { margin-top: var(--s6); }
   .page { padding: var(--s7) var(--s4) var(--s8); }
+}
+/* Narrow phones: the date and the logo no longer fit side by side at full size, so the logo shrinks and, if still too wide, wraps below the date instead of covering it. */
+@media (max-width: 480px) {
+  .mast-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+  .mast-right { flex: 1 0 100%; }
+  .logo-lg { font-size: clamp(1.4rem, 7vw, 2.1rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

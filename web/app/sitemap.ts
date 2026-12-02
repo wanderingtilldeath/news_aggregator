@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getDigest, getGraph, getMonths } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 
-const DAILY = ["", "/editorials", "/funding", "/underreported", "/week", "/archive"];
+const DAILY = ["", "/editorials", "/funding", "/underreported", "/numbers", "/week", "/archive"];
 const STEADY = ["/quiz", "/flashcards", "/concepts", "/ahead", "/graph", "/epaper", "/games", "/games/wordle", "/games/headline", "/games/bee", "/games/ladder", "/games/countries", "/games/who", "/sources", "/privacy", "/terms", "/pro", "/teams", "/month"];
 
 // The pages worth indexing: the fixed pages, the stories of the last week (so a search engine finds each

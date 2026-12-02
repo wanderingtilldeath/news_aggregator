@@ -1,5 +1,6 @@
 import Link from "next/link";
 import BookmarkButton from "./bookmark-button";
+import Decoded from "./decoded";
 import { type Item, imageSrc } from "@/lib/api";
 import { KINDS, SOURCE_TYPES, ago, catName, cleanTitle, hostName, readMinutes, tidy } from "@/lib/view";
 
@@ -124,7 +125,7 @@ export function Meta({ it, now }: { it: Item; now: number }) {
 function Why({ it }: { it: Item }) {
   return it.why ? (
     <p className="why">
-      <b>Why it matters:</b> {it.why}
+      <b>Why it matters:</b> <Decoded text={it.why} />
     </p>
   ) : null;
 }
@@ -155,18 +156,18 @@ export function fullText(it: Item) {
 // in full (never cut by the layout) and the meta row. The why-it-matters line is the text
 // when there is one.
 export function Blurb({ it, mode }: { it: Item; mode?: string }) {
-  if (mode === "7" && it.long) return <p className="long">{it.long}</p>;
+  if (mode === "7" && it.long) return <p className="long"><Decoded text={it.long} /></p>;
   if (it.why) {
     // A key story (importance 4 or 5) has its line set apart, so the stories that matter most read as such.
     return (
       <p className={(it.importance ?? 0) >= 4 ? "why hl" : "why"}>
-        <b>Why it matters:</b> {it.why}
+        <b>Why it matters:</b> <Decoded text={it.why} />
       </p>
     );
   }
   if (mode === "1") return null;
   const text = fullText(it);
-  return text ? <p className="desc">{text}</p> : null;
+  return text ? <p className="desc"><Decoded text={text} /></p> : null;
 }
 
 export function Card({ it, now, eager, mode }: { it: Item; now: number; eager?: boolean; mode?: string }) {
@@ -190,7 +191,7 @@ export function Row({ it, now, withGist, mode }: { it: Item; now: number; withGi
       <div className="text">
         <Headline it={it} />
         <Why it={it} />
-        {withGist && (mode === "7" && it.long ? <p className="long">{it.long}</p> : fullText(it) && <p className="desc">{fullText(it)}</p>)}
+        {withGist && (mode === "7" && it.long ? <p className="long"><Decoded text={it.long} /></p> : fullText(it) && <p className="desc"><Decoded text={fullText(it)} /></p>)}
         <Tags it={it} />
         <Meta it={it} now={now} />
       </div>

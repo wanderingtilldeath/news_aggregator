@@ -1,3 +1,4 @@
+import Decoded from "@/components/decoded";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,8 @@ import { SITE_URL } from "@/lib/site";
 import { conceptId, mentioned } from "@/lib/concepts";
 import { keyNumbers } from "@/lib/numbers";
 import { oneEach, sameStory } from "@/lib/stories";
-import { SOURCE_TYPES, TRACKS, ago, catName, cleanTitle, coverageByKind, hostName, readMinutes, trackOf } from "@/lib/view";
+import LangSwitch from "@/components/lang-switch";
+import { LANGS, langOf, SOURCE_TYPES, TRACKS, ago, catName, cleanTitle, coverageByKind, hostName, readMinutes, trackOf } from "@/lib/view";
 
 const shortDay = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) : "");
 
@@ -63,13 +65,14 @@ function articleLD(it: Item, title: string, blurb: string, image: string | undef
 // One story on its own Postpaper page: the headline, our summary and the "why it matters"
 // line, and a button that goes on to the publisher's article. The text is ours (a short
 // summary), never the publisher's article, so the page points readers on rather than replacing it.
-async function Story({ params }: { params: Promise<{ id: string }> }) {
+async function Story({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
+  const lang = langOf((await searchParams).lang);
   await connection();
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
 
-  const it = await getStory(id);
+  const it = await getStory(id, lang);
   if (!it) notFound();
 
   const title = cleanTitle(it.title || it.url);
@@ -120,6 +123,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           )}
           <Link href={`/?category=${encodeURIComponent(category)}`}>{catName(category)}</Link>
         </nav>
+        <LangSwitch lang={lang} href={(l) => `/story/${encodeURIComponent(id)}${l ? `?lang=${l}` : ""}`} />
 
         <h1>{title}</h1>
         <div className="byline">
@@ -149,53 +153,53 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </div>
 
         {it.why && (
-          <aside className="callout">
+          <aside className="callout" lang={lang || undefined}>
             <span className="eyebrow">Why it matters</span>
-            <p>{it.why}</p>
+            <p><Decoded text={it.why} /></p>
           </aside>
         )}
 
         {hasExtra && (
-          <dl className="extras" aria-label="Background and what to watch">
+          <dl className="extras" aria-label="Background and what to watch" lang={lang || undefined}>
             {extra?.context && (
               <div>
                 <dt>Background</dt>
-                <dd>{extra.context}</dd>
+                <dd><Decoded text={extra.context} /></dd>
               </div>
             )}
             {extra?.impact && (
               <div>
                 <dt>Who it affects</dt>
-                <dd>{extra.impact}</dd>
+                <dd><Decoded text={extra.impact} /></dd>
               </div>
             )}
             {extra?.next?.text && (
               <div>
                 <dt>What to watch</dt>
                 <dd>
-                  {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} {extra.next.text}
+                  {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} <Decoded text={extra.next.text} />
                 </dd>
               </div>
             )}
           </dl>
         )}
 
-        <section aria-label="Summary" className="summary">
+        <section aria-label="Summary" className="summary" lang={lang || undefined}>
           <div className="summary-head">
             <h2>The short version</h2>
-            <ReadAloud text={[title, it.why, ...(readable.length ? readable : [body])].filter(Boolean).join(". ")} />
+            <ReadAloud text={[title, it.why, ...(readable.length ? readable : [body])].filter(Boolean).join(". ")} lang={lang ? LANGS[lang].speech : undefined} />
           </div>
           {whole.length >= 2 ? (
             <ul>
               {whole.map((b, i) => (
                 <li key={i}>
-                  {b} <SaveNote story={it.id} title={title} text={b} />
+                  <Decoded text={b} /> <SaveNote story={it.id} title={title} text={b} />
                 </li>
               ))}
             </ul>
           ) : readable.length ? (
             <p>
-              {readable[0]} <SaveNote story={it.id} title={title} text={readable[0]} />
+              <Decoded text={readable[0]} /> <SaveNote story={it.id} title={title} text={readable[0]} />
             </p>
           ) : body && <p>{body}</p>}
           {it.tags && it.tags.length > 0 && (
@@ -208,10 +212,10 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </section>
 
         {it.long && (
-          <section aria-label="In more detail" className="summary detail">
+          <section aria-label="In more detail" className="summary detail" lang={lang || undefined}>
             <h2>In more detail</h2>
             {it.long.split(/\n{2,}/).map((p, i) => (
-              <p key={i}>{p}</p>
+              <p key={i}><Decoded text={p} /></p>
             ))}
           </section>
         )}
@@ -307,11 +311,11 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function Page({ params }: PageProps<"/story/[id]">) {
+export default function Page({ params, searchParams }: PageProps<"/story/[id]">) {
   return (
     <main className="content" id="view">
       <Suspense fallback={<Loading />}>
-        <Story params={params} />
+        <Story params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );

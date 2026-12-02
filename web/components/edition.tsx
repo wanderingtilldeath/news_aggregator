@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { getSources } from "@/lib/api";
-import { TRACKS, parseView } from "@/lib/view";
+import { TRACKS, hrefFor, parseView } from "@/lib/view";
+import LangSwitch from "./lang-switch";
 import { HomeView, SearchView, SectionView } from "./views";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -26,6 +27,7 @@ export default async function Edition({ searchParams }: { searchParams: Promise<
       <p className="strap num">
         {total.toLocaleString("en")} stories · {hosts} sources · ranked by importance
       </p>
+      <LangSwitch lang={view.lang} href={(l) => hrefFor(view, { category: view.category, source: view.source, q: view.q, page: view.page, lang: l })} />
       {!view.category && !view.q && (view.track ? <h1 className="front-title">{TRACKS[view.track].title}</h1> : <h1 className="sr-only">Postpaper, today&rsquo;s edition</h1>)}
       {view.q ? (
         <SearchView view={view} now={now} />

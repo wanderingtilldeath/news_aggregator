@@ -739,3 +739,47 @@ Stars (revising): replace the old "My markers" and the notes that followed; ther
 - **Data & Schema Dependencies**: `/digest` through `web/lib/api.ts`; no schema.
 - **Production Trade-Offs**: The route is public data and open to every site; there is no per-site limit, only the cache. It uses the front page's cached 1-day view, which also lists older stories (see `fetchDays`). The extension has the public site address in its source and a host permission for it; it has no icon and was not loaded in a browser, and nothing is published to a store. The Worker was not changed (no CORS there), so the API host itself still cannot be called from another site.
 
+
+### Hindi translations
+- **Status**: Active
+- **Last Updated**: 2026-12-02 (73794a0, uncommitted)
+- **Entry Points / Key Files**:
+  - `internal/db/migrations/00044_translations.sql`: `page_translations (url_hash, lang, summary, why, long_summary, extra, created_at)`, primary key `(url_hash, lang)`, `ON DELETE CASCADE` from `pages`
+  - `internal/store/`: `Translation`, `UntranslatedStory`, `PendingTranslations`, `SetTranslation`, `Translations` in `store.go`, `postgres.go` and `memory.go`; contract test `translationsContract` in `translations_test.go`
+  - `internal/summarize/translate.go`: `Languages` (code to name and script; one line per language), `Translator`, `Gemini.TranslateBatch`, `parseTranslation`, `TranslatePass`
+  - `internal/scheduler/scheduler.go`: `translateStories` (after `enrichArticles`), `Config.TranslateLangs/TranslateLimit`, `Deps.Translator`; `internal/config/config.go`: `TRANSLATE_LANGS`, `TRANSLATE_LIMIT`
+  - `internal/api/api.go`: `translate` overlay used by `GET /digest` and `GET /story/{id}` for `?lang=xx`
+  - `scripts/build-snapshot.sh` (`build_language`: `snapshot.hi.json`, `stories/{id}.hi.json`), `edge/worker.js` (`langOf`, per-language snapshot cache), `edge/lang.test.js`, `.github/workflows/crawl.yml`
+- **Implementation Summary**: With `TRANSLATE_LANGS=hi` the daily run, after enrichment and under the same quota and LLM budget (a spent or paused quota skips it, a rate limit strikes it), translates up to `TRANSLATE_LIMIT` (40) enriched stories of the last 7 days into Hindi, most important first, five per Gemini request with a JSON schema. It translates the gist bullets, the why line, the long summary and the extras (context, impact, the text of "what to watch"); the title is sent as context only and the extra's date is copied, not translated. The reply is cleaned with `cleanList`/`cleanWords` (same word caps, bullet count never above the original, no invented extras) and does not use the Latin-only checks of the English passes; an answer whose why line has no Devanagari letter is dropped and the story stays pending. A row in `page_translations` marks the story done for that language. `GET /digest` and `GET /story/{id}` accept `?lang=hi` (two lowercase letters; anything else and `en` are ignored): the stored text replaces the English summary, why, long and extra of items that have a translation, where the English item carries that field, so the JSON shape is unchanged and Cache-Control is the same; items without a translation stay English; a lookup failure is logged and answers English. The snapshot job writes `snapshot.hi.json` (same items, translated fields overlaid) and `stories/{id}.hi.json` for stories that differ from English, only when `TRANSLATE_LANGS` is set, with the 4 MB warning and 8 MB abort per file and UTF-8 (not `\uXXXX`) output. The Worker answers `/digest?lang=hi` with the same filtering code on `snapshot.hi.json` (origin when that file is missing) and `/story/{id}?lang=hi` from `stories/{id}.hi.json`, else the English file, else the origin. Adding a language is one line in `summarize.Languages` plus the code in `TRANSLATE_LANGS`.
+- **Data & Schema Dependencies**: `page_translations`; `pages.summary`, `why`, `long_summary`, `extra`, `importance`, `enriched_at`; Gemini API; `edge/assets/snapshot.{lang}.json`, `stories/{id}.{lang}.json`.
+- **Production Trade-Offs**: A story is translated once and never refreshed: if it is translated before its long summary exists (stage 2 covers the top nine a run, in 48 hours), the Hindi page has no Hindi long text and the English one shows. Titles and the "also covered by" list stay English, as do quizzes, flashcards and the intro. Model-written Hindi is unreviewed. Devanagari costs several tokens a word, so `tokensTranslate` is 2,400 a story; 40 stories a run is about 8 requests, which are not counted against `LLM_MAX_REQUESTS`. The language check only tests the script of the why line. `/digest/sources` ignores `lang`. The Worker keeps one parsed snapshot per language per isolate, so Hindi requests add a second snapshot parse on a cold start (unmeasured). Not run against real Gemini.
+
+### Language switch (web)
+- **Status**: Active
+- **Last Updated**: 2026-12-02 (uncommitted)
+- **Entry Points / Key Files**:
+  - `web/lib/view.ts`: `LANGS`, `langOf`, `View.lang` (read from `?lang=`, kept by `hrefFor`); `web/lib/api.ts`: `getDigest({ lang })`, `getStory(id, lang)`
+  - `web/components/lang-switch.tsx` ("English | हिन्दी" links) used by `web/components/edition.tsx` and the story page; `web/components/read-aloud.tsx` (`lang` prop, `hi-IN`)
+  - `web/app/layout.tsx`: Noto Sans Devanagari (`--font-deva`) as a fallback in `--sans` and `--serif`
+- **Implementation Summary**: The reader's language lives in the address (`?lang=hi`), like the rest of the page state, and is passed to the API, which swaps the Hindi text in where a story has it (see Hindi translations). The front page and its section and search views carry it through links; the story page has its own switch and marks the translated blocks `lang="hi"`. Titles, labels ("Why it matters"), tags and entities stay English. A story with no translation reads in English.
+- **Data & Schema Dependencies**: The `?lang=` parameter of `/digest` and `/story/{id}`; no stored preference.
+- **Production Trade-Offs**: Card links to a story do not carry the language, so a reader switches again on the story page. Each language is its own cache key (30 minutes), so a language change shows after the cache expires.
+
+### Jargon decoder
+- **Status**: Active
+- **Last Updated**: 2026-12-02 (uncommitted)
+- **Entry Points / Key Files**:
+  - `web/lib/decode.ts` (`decode`: one cached regex per glossary, longest term first, first mention only, at most two per text) and `web/lib/decode.test.ts`
+  - `web/components/decoded.tsx` (server: reads `getConcepts()`), `web/components/term.tsx` (client: button and definition popover, `useDismiss`)
+  - Used in `web/components/article.tsx` (`Why`, `Blurb`, `Row`), `web/app/story/[id]/page.tsx` (why, extras, bullets, detail), `web/components/briefing.tsx`
+- **Implementation Summary**: A glossary term inside a summary, why line or briefing is a dotted-underline button. A tap, click or Enter opens its definition in a card fixed to the bottom of the screen (so it never runs off the edge); Escape or a click outside closes it, and it links to `/concepts#term`. Text is rendered only as text children, never as HTML. Titles are not decoded, and Read aloud and Save to notepad get the plain text.
+- **Data & Schema Dependencies**: `GET /concepts` (the glossary); no new storage.
+- **Production Trade-Offs**: Matching is exact whole-word, so plurals and variants are not found. The glossary grows 12 terms a day and `/concepts` stops at 500 terms (alphabetical), so later terms would never show.
+
+### Numbers in the news
+- **Status**: Active
+- **Last Updated**: 2026-12-02 (uncommitted)
+- **Entry Points / Key Files**: `web/app/numbers/page.tsx`; `web/lib/numbers.ts` (`keyNumbers`, the same rules the story page uses); `web/lib/menu.ts`, `web/app/sitemap.ts`; `.numbers*` in `web/app/globals.css`
+- **Implementation Summary**: A page of the figures (money, percentages, counts) in the week's 24 most important stories, each linked to its story. A percentage from 0 to 100 gets a small bar. Numbers are picked out by rules, not checked against the source, and the page says so.
+- **Data & Schema Dependencies**: The cached 7-day digest with `detail=1`; no new storage.
+- **Production Trade-Offs**: Rules miss figures written in words and can mislabel one. There is no map: the India map was removed on 2026-11-25 and its outline was never checked against Survey of India borders, so a map needs that check first.

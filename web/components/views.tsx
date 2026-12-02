@@ -11,18 +11,14 @@ import Discover from "./discover";
 import FundingBlock from "./funding-block";
 import OnThisDay from "./on-this-day";
 import { oneEach } from "@/lib/stories";
-import Streak from "./streak";
 
 const Empty = ({ text }: { text: string }) => <div className="empty">{text}</div>;
 
 // The marker that makes this a finished edition rather than an endless feed.
 export const EditionEnd = () => (
-  <>
-    <p className="done" role="status">
-      That is today&rsquo;s edition. You are caught up.
-    </p>
-    <Streak />
-  </>
+  <p className="done" role="status">
+    That is today&rsquo;s edition. You are caught up.
+  </p>
 );
 
 function Pager({ view, page, pages }: { view: View; page: number; pages: number }) {

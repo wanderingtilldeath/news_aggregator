@@ -1,40 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { readLocal } from "@/lib/local";
+import { showToast } from "@/lib/toast";
 import { STREAK_KEY, streakCount, touchStreak } from "@/lib/streak";
 
 const SHOWN = "pp-streak-shown";
 
-// Counts the visit and flashes the days-in-a-row count in a small popup for a couple of seconds when the site is
-// opened (once per browser session, not on every page).
+// Counts the visit and flashes the days-in-a-row count in a bottom toast for a couple of seconds when the site is
+// opened (once per browser session, not on every page). Renders nothing itself.
 export default function Streak() {
-  const [count, setCount] = useState(0);
-
   useEffect(() => {
     touchStreak();
     try {
       if (sessionStorage.getItem(SHOWN)) return;
     } catch {}
-    // The session flag is set when the popup shows, not here, so a repeated effect run does not suppress it.
-    // Both calls run in timers, so no state is set while the effect itself runs.
+    // The session flag is set when the toast shows, not here, so a repeated effect run (React strict mode) does not suppress it.
     const show = setTimeout(() => {
       try {
         sessionStorage.setItem(SHOWN, "1");
       } catch {}
-      setCount(streakCount(readLocal(STREAK_KEY)));
+      showToast({ message: `🔥 ${streakCount(readLocal(STREAK_KEY))}-day reading streak`, ms: 2500 });
     }, 0);
-    const hide = setTimeout(() => setCount(0), 2500);
-    return () => {
-      clearTimeout(show);
-      clearTimeout(hide);
-    };
+    return () => clearTimeout(show);
   }, []);
 
-  if (count < 1) return null;
-  return (
-    <p className="streak-pop" role="status">
-      <b>{count}-day reading streak</b>
-    </p>
-  );
+  return null;
 }

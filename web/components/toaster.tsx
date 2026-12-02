@@ -15,7 +15,7 @@ export default function Toaster() {
       const detail = (e as CustomEvent<ToastDetail>).detail;
       clearTimeout(timer.current);
       setToast(detail);
-      timer.current = setTimeout(() => setToast(null), detail.undo ? 7000 : 4500);
+      timer.current = setTimeout(() => setToast(null), detail.ms ?? (detail.undo ? 7000 : 4500));
     };
     window.addEventListener(TOAST_EVENT, show);
     return () => {

@@ -136,6 +136,20 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
    estimate says fit, and spreading them as well turned any misestimate into large gaps between stories. */
 .col-main { justify-content: flex-start; }
 .front > * > :last-child { border-bottom: 0; }
+/* The extra main-column row exists only on wide screens, where the side columns run taller than the estimate. */
+.row-extra > :last-child { border-bottom: 0; }
+@media (max-width: 1499px) { .row-extra { display: none; } .col-main > :has(+ .row-extra) { border-bottom: 0; } }
+/* Numbers in the news: fills the middle column when the stories run out before it is as tall as the main one. */
+.figs { margin-top: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--line-strong); }
+.figs .list-head { margin-top: 0; }
+.figs ul { list-style: none; padding: 0; margin: 0; }
+.figs li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.figs li p { margin: 0 0 var(--s1); }
+.figs li b { font: 700 var(--t-2xl)/1.1 var(--serif); color: var(--accent); }
+.figs li span { color: var(--ink-2); font-size: var(--t-sm); }
+.figs li a { font: 500 var(--t-sm)/1.35 var(--sans); color: var(--muted); }
+.figs li a:hover { color: var(--accent); }
+.figs .more { display: inline-block; margin-top: var(--s3); font-size: var(--t-sm); font-weight: 650; color: var(--accent); }
 .latest-list li:last-child, .col-right .rank-item:last-child { border-bottom: 0; }
 /* The right column holds two lists: the slack goes between the top stories, not before "Latest". */
 .col-right { justify-content: flex-start; }
@@ -450,7 +464,6 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
    on the right. Neither waits for the other, so there are no gaps and the text is as wide as the column beside the picture. */
 .story-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); align-items: start; margin-top: var(--s3); }
 .story-left, .story-right { min-width: 0; }
-@media (min-width: 901px) { .story-left { position: sticky; top: 72px; } }
 .story-left .story-hero, .story-left .story-hero:has(img.img) { margin-top: 0; aspect-ratio: 4 / 3; min-height: 0; height: auto; }
 .story-left .story-hero img.img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: center 30%; }
 .story-intro { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
@@ -463,6 +476,9 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .story-main > .story-tools { margin: 0 0 var(--s3); }
 .story-main > .summary:first-of-type { margin-top: 0; }
 .story-side { margin-top: var(--s5); }
+/* In the narrow column a headline takes the full line and its source sits under it, in one tight row. */
+.story-left .also li { flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.story-left .also li a, .story-left .also li b { flex: none; font-size: var(--t-md); }
 .story-side .extras { display: block; margin: 0; }
 .story-side .extras dd { margin: 0; }
 .story-side .extras > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s3) 0; }

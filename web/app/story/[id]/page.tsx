@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import Loading from "@/components/loading";
-import { Card, Importance, Signals, SiteTile, fullText } from "@/components/article";
+import { Importance, Signals, SiteTile, fullText, storyHref } from "@/components/article";
 import ReadAloud from "@/components/read-aloud";
 import BookmarkButton from "@/components/bookmark-button";
 import ReadProgress from "@/components/read-progress";
@@ -93,7 +93,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
 
   // More from the same section, from the same cached call the section page makes.
   const more = await getDigest({ days: "7", category, pageSize: 8 }).catch(() => null);
-  const related = oneEach((more?.items ?? []).filter((x) => x.id !== it.id && !sameStory(x, it))).slice(0, 3);
+  const related = oneEach((more?.items ?? []).filter((x) => x.id !== it.id && !sameStory(x, it))).slice(0, 4);
   // The glossary terms this story uses, matched in its own text (nothing is stored per story).
   const concepts = mentioned([it.title, it.why, ...(it.summary ?? []), it.lead].filter(Boolean).join(" "), await getConcepts());
 
@@ -157,6 +157,56 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
             )}
           </dl>
           </aside>}
+        {concepts.length > 0 && (
+          <section aria-label="Concepts in this story" className="concepts">
+            <h2>Concepts in this story</h2>
+            <dl className="glossary">
+              {concepts.map((c) => (
+                <div key={c.term}>
+                  <dt>
+                    <Link href={`/concepts#${conceptId(c.term)}`}>{c.term}</Link>
+                  </dt>
+                  <dd>{c.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        {it.also && it.also.length > 0 && (
+          <section aria-label={thread ? "The story so far" : "Also covered by"} className="also">
+            <div className="also-head">
+              <h2>{thread ? "The story so far" : "Also covered by"}</h2>
+              <p>{coverageByKind(it.also.map((o) => o.source_type)) || `${it.also.length} other ${it.also.length === 1 ? "outlet" : "outlets"}`}</p>
+            </div>
+            <ul>
+              {(thread ?? it.also).map((o) => (
+                <li key={o.id} className={o.id === it.id ? "here" : undefined}>
+                  {thread && <time dateTime={o.time}>{shortDay(o.time)}</time>}
+                  {o.id === it.id ? <b aria-current="true">{cleanTitle(o.title)}</b> : <Link href={`/story/${encodeURIComponent(o.id)}`}>{cleanTitle(o.title)}</Link>}
+                  <span>{o.id === it.id ? "you are here" : hostName(o.source)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {related.length > 0 && (
+          <section aria-label={`More in ${catName(category)}`} className="also">
+            <div className="also-head">
+              <h2>More in {catName(category)}</h2>
+              <Link href={`/?category=${encodeURIComponent(category)}`}>See all →</Link>
+            </div>
+            <ul>
+              {related.map((r) => (
+                <li key={r.id}>
+                  <Link href={storyHref(r)}>{cleanTitle(r.title || r.url)}</Link>
+                  <span>{hostName(r.source)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         </div>
 
         <div className="story-right">
@@ -261,40 +311,6 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </p>
         )}
 
-        {concepts.length > 0 && (
-          <section aria-label="Concepts in this story" className="concepts">
-            <h2>Concepts in this story</h2>
-            <dl className="glossary">
-              {concepts.map((c) => (
-                <div key={c.term}>
-                  <dt>
-                    <Link href={`/concepts#${conceptId(c.term)}`}>{c.term}</Link>
-                  </dt>
-                  <dd>{c.body}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-
-        {it.also && it.also.length > 0 && (
-          <section aria-label={thread ? "The story so far" : "Also covered by"} className="also">
-            <div className="also-head">
-              <h2>{thread ? "The story so far" : "Also covered by"}</h2>
-              <p>{coverageByKind(it.also.map((o) => o.source_type)) || `${it.also.length} other ${it.also.length === 1 ? "outlet" : "outlets"}`}</p>
-            </div>
-            <ul>
-              {(thread ?? it.also).map((o) => (
-                <li key={o.id} className={o.id === it.id ? "here" : undefined}>
-                  {thread && <time dateTime={o.time}>{shortDay(o.time)}</time>}
-                  {o.id === it.id ? <b aria-current="true">{cleanTitle(o.title)}</b> : <Link href={`/story/${encodeURIComponent(o.id)}`}>{cleanTitle(o.title)}</Link>}
-                  <span>{o.id === it.id ? "you are here" : hostName(o.source)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
           {external && (
             <p className="read-on">
               Postpaper writes a short summary of each story and links to <a href={external} target="_blank" rel="noopener noreferrer">{publisher}</a>, the publisher. We are not the publisher.
@@ -304,22 +320,6 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </div>
         </div>
       </article>
-
-      {related.length > 0 && (
-        <section className="story-more">
-          <div className="sec-head">
-            <h2>More in {catName(category)}</h2>
-            <Link className="more" href={`/?category=${encodeURIComponent(category)}`}>
-              See all {catName(category)} <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-          <div className="cards">
-            {related.map((r) => (
-              <Card key={r.id} it={r} now={now} />
-            ))}
-          </div>
-        </section>
-      )}
 
       <Banner />
     </>

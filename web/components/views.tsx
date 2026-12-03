@@ -2,16 +2,22 @@ import Link from "next/link";
 import { getDigest, type Item, type SourceCount } from "@/lib/api";
 import SectionFront, { SECTION_FRONT } from "./section-front";
 import { PAGE_SIZE, TRACKS, catName, cleanTitle, categoriesPresent, hostName, hrefFor, pageList, score, type View } from "@/lib/view";
-import { Byline, Card, MainStory, RankItem, Row, TextStory, ThumbRow, fullText, storyHref } from "./article";
-import { fill, heightLatest, heightMain, heightRank, heightRow, heightLeft, total } from "@/lib/balance";
+import { Byline, Card, MainStory, RankItem, Row, TextStory, ThumbRow, storyHref } from "./article";
 import Banner from "./hero";
+import FitColumns from "./fit-columns";
 import Pitch from "./pitch";
 import Briefing from "./briefing";
 import Discover from "./discover";
 import FundingBlock from "./funding-block";
 import OnThisDay from "./on-this-day";
 import { oneEach } from "@/lib/stories";
-import { keyNumbers } from "@/lib/numbers";
+
+const LatestItem = ({ it, now }: { it: Item; now: number }) => (
+  <li>
+    <Link href={storyHref(it)}>{cleanTitle(it.title || it.url)}</Link>
+    <Byline it={it} now={now} />
+  </li>
+);
 
 const Empty = ({ text }: { text: string }) => <div className="empty">{text}</div>;
 
@@ -79,36 +85,22 @@ export async function HomeView({ view, sources, now }: { view: View; sources: So
   const ranked = [...pool].sort((a, b) => score(b.importance) - score(a.importance) || Date.parse(b.time) - Date.parse(a.time));
   const main = ranked.find((i) => i.image) ?? ranked[0];
   const rest = ranked.filter((i) => i !== main);
-  // The three columns should end on the same line, so the middle one (the main story and three
-  // thumbnail rows) sets the height and the left and right columns take as many stories as fit it.
-  const gist = (it: Item) => (view.mode === "7" && it.long ? it.long : fullText(it));
+  // The main column (the lead story and three thumbnail rows) sets the height of the front page. The two side
+  // columns are cut to that height by CSS, a whole story at a time (see .front), so they are given more
+  // stories than will fit and never need a height guessed from text length.
   const rows = rest.slice(0, 3);
-  const target = heightMain(main, gist(main)) + total(rows, (it) => heightRow(it, gist(it)));
   let leftover = rest.slice(3);
-  const left = fill(leftover, (it) => heightLeft(it, gist(it)), target);
-  leftover = leftover.slice(left.length);
-  // When the stories run out before the column is as tall as the main one, the rest of it shows the figures in
-  // the day's top stories (found by rules, see lib/numbers.ts), one per story: a head and about 80px a row.
-  const slack = target - total(left, (it) => heightLeft(it, gist(it)));
-  const figs = ranked
-    .flatMap((it) => {
-      const n = keyNumbers([it.long, ...(it.summary ?? []), it.why].filter(Boolean).join(" "))[0];
-      return n ? [{ it, ...n }] : [];
-    })
-    .slice(0, Math.min(5, Math.floor((slack - 70) / 80)));
-  const topHead = 50;
-  const trending = fill(leftover, heightRank, target - topHead, 8);
-  leftover = leftover.slice(trending.length);
-  // What is left of the right column's height goes to the newest stories not shown yet.
-  const room = target - topHead - total(trending, heightRank) - 70;
-  const newest = room > 110 ? fill([...leftover].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)), heightLatest, room, 5) : [];
+  const left = leftover.slice(0, 5);
+  leftover = leftover.slice(5);
+  const compact = leftover.slice(0, 6);
+  leftover = leftover.slice(6);
+  const trending = leftover.slice(0, 8);
+  leftover = leftover.slice(8);
+  const newest = [...leftover].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 5);
   leftover = leftover.filter((i) => !newest.includes(i));
-  // On a wide screen the estimate runs high and the side columns come out taller than the main one, so it
-  // gets one more row (hidden below 1500px, see .row-extra); it is not counted in the target.
-  const extraRow = leftover.shift();
   const band = leftover.slice(0, 4);
   const more = leftover.slice(4, 12);
-  const shown = [main, ...left, ...rows, ...(extraRow ? [extraRow] : []), ...trending, ...newest, ...band, ...more];
+  const shown = [main, ...left, ...compact, ...rows, ...trending, ...newest, ...band, ...more];
   const used = new Set(shown.map((i) => i.id));
   // The section rows below skip an event the page already shows, whichever outlet's story it was.
   const usedStories = new Set(shown.map((i) => i.story).filter(Boolean));
@@ -149,42 +141,24 @@ export async function HomeView({ view, sources, now }: { view: View; sources: So
           {rows.map((it) => (
             <ThumbRow key={it.id} it={it} now={now} mode={view.mode} />
           ))}
-          {extraRow && (
-            <div className="row-extra">
-              <ThumbRow it={extraRow} now={now} mode={view.mode} />
-            </div>
-          )}
         </div>
 
         <div className="col-left">
           {left.map((it) => (
             <TextStory key={it.id} it={it} now={now} mode={view.mode} />
           ))}
-          {figs.length > 1 && (
-            <section className="figs" aria-label="Numbers in the news">
-              <h2 className="list-head">Numbers in the news</h2>
-              <ul>
-                {figs.map(({ it, figure, label }) => (
-                  <li key={it.id}>
-                    <p>
-                      <b>{figure}</b> {label && <span>{label}</span>}
-                    </p>
-                    <Link href={storyHref(it)}>{cleanTitle(it.title || it.url)}</Link>
-                  </li>
-                ))}
-              </ul>
-              <Link className="more" href="/numbers">
-                All the numbers <span aria-hidden="true">→</span>
-              </Link>
-            </section>
-          )}
+          <ul className="latest-list flat">
+            {compact.map((it) => (
+              <LatestItem key={it.id} it={it} now={now} />
+            ))}
+          </ul>
         </div>
 
         <aside className="col-right" aria-label="Lists">
           {trending.length > 0 && (
             <>
               <h2 className="list-head">Top stories</h2>
-              <ol className="rank-list">
+              <ol className="rank-list flat">
                 {trending.map((it, i) => (
                   <RankItem key={it.id} it={it} n={i + 1} now={now} />
                 ))}
@@ -193,18 +167,22 @@ export async function HomeView({ view, sources, now }: { view: View; sources: So
           )}
           {newest.length > 0 && (
             <>
-              <h2 className="list-head">Latest</h2>
-              <ul className="latest-list">
-                {newest.map((it) => (
-                  <li key={it.id}>
-                    <Link href={storyHref(it)}>{cleanTitle(it.title || it.url)}</Link>
-                    <Byline it={it} now={now} />
-                  </li>
+              {/* The heading travels with the first story, so a cut never leaves it alone at the foot of the column. */}
+              <div className="blk">
+                <h2 className="list-head">Latest</h2>
+                <ul className="latest-list">
+                  <LatestItem it={newest[0]} now={now} />
+                </ul>
+              </div>
+              <ul className="latest-list flat">
+                {newest.slice(1).map((it) => (
+                  <LatestItem key={it.id} it={it} now={now} />
                 ))}
               </ul>
             </>
           )}
         </aside>
+        <FitColumns selector=".front > .col-left, .front > .col-right" />
       </section>
 
       {/* Under the front page, not above it: the lead story stays at the top, and this summary reads

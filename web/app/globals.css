@@ -132,28 +132,20 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 /* ---------- the front page: three columns divided by rules ---------- */
 .front { display: grid; grid-template-columns: minmax(0, 1.95fr) minmax(0, .85fr) minmax(0, .95fr); gap: 0; align-items: stretch; padding-bottom: 0; border-bottom: 4px double var(--ink); }
 .front > * { display: flex; flex-direction: column; justify-content: flex-start; padding: 0 var(--s5) var(--s5); }
-/* Only the middle column spreads its stories to fill the row: the side columns hold as many stories as an
-   estimate says fit, and spreading them as well turned any misestimate into large gaps between stories. */
-.col-main { justify-content: flex-start; }
+/* The main column sets the height of the row. The side columns hold more stories than fit and are cut to that
+   height a whole story at a time: size containment keeps them from stretching the row, the stories that do not
+   fit wrap into a second, hidden column, and there is no guess at heights, so no wide gap at any screen size. */
+@media (min-width: 1001px) {
+  .front > .col-left, .front > .col-right { contain: size; overflow: hidden; flex-wrap: wrap; align-content: flex-start; column-gap: 4rem; }
+  .front > .col-left > *, .front > .col-right > :not(.flat) { flex: none; width: 100%; }
+  .flat > li { flex: none; width: 100%; }
+}
+.flat { display: contents; }
+.front [hidden] { display: none !important; }
+.col-left > .flat > li:first-child { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line-strong); }
+.blk { margin-top: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--line-strong); }
 .front > * > :last-child { border-bottom: 0; }
-/* The extra main-column row exists only on wide screens, where the side columns run taller than the estimate. */
-.row-extra > :last-child { border-bottom: 0; }
-@media (max-width: 1499px) { .row-extra { display: none; } .col-main > :has(+ .row-extra) { border-bottom: 0; } }
-/* Numbers in the news: fills the middle column when the stories run out before it is as tall as the main one. */
-.figs { margin-top: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--line-strong); }
-.figs .list-head { margin-top: 0; }
-.figs ul { list-style: none; padding: 0; margin: 0; }
-.figs li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
-.figs li p { margin: 0 0 var(--s1); }
-.figs li b { font: 700 var(--t-2xl)/1.1 var(--serif); color: var(--accent); }
-.figs li span { color: var(--ink-2); font-size: var(--t-sm); }
-.figs li a { font: 500 var(--t-sm)/1.35 var(--sans); color: var(--muted); }
-.figs li a:hover { color: var(--accent); }
-.figs .more { display: inline-block; margin-top: var(--s3); font-size: var(--t-sm); font-weight: 650; color: var(--accent); }
 .latest-list li:last-child, .col-right .rank-item:last-child { border-bottom: 0; }
-/* The right column holds two lists: the slack goes between the top stories, not before "Latest". */
-.col-right { justify-content: flex-start; }
-.col-right > .rank-list { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; }
 .front > :first-child { padding-left: 0; }
 .front > :last-child { padding-right: 0; }
 .front > * + * { border-left: 1px solid var(--line-strong); }
@@ -475,13 +467,26 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .story-main { margin-top: var(--s5); }
 .story-main > .story-tools { margin: 0 0 var(--s3); }
 .story-main > .summary:first-of-type { margin-top: 0; }
-.story-side { margin-top: var(--s5); }
 /* In the narrow column a headline takes the full line and its source sits under it, in one tight row. */
 .story-left .also li { flex-direction: column; align-items: flex-start; gap: var(--s1); }
 .story-left .also li a, .story-left .also li b { flex: none; font-size: var(--t-md); }
-.story-side .extras { display: block; margin: 0; }
-.story-side .extras dd { margin: 0; }
-.story-side .extras > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s3) 0; }
+.story-left .extras { display: block; margin: 0; }
+.story-left .extras dd { margin: 0; }
+.story-left .extras > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s3) 0; }
+/* The lists under the picture: concepts, coverage, more from the section. Each item is a unit that can be hidden,
+   and the first holds its list's heading. */
+.story-left .fill > li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.story-left .fill > li > h2 { align-self: stretch; margin: 0 0 var(--s3); padding-top: var(--s3); border-top: 4px solid var(--ink); font: 800 var(--t-md)/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.story-left .fill > li > b { display: block; font-weight: 650; }
+.story-left .fill > li > b a:hover { color: var(--accent); }
+.story-left .fill > li > p { margin: var(--s1) 0 0; color: var(--ink-2); }
+.story-left .fill.also > li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.story-left [hidden] { display: none !important; }
+@media (min-width: 901px) {
+  .story-left { align-self: stretch; contain: size; overflow: hidden; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; column-gap: 4rem; }
+  .story-left > :not(.flat), .story-left .flat > * { flex: none; width: 100%; }
+  .story-left > :not(.story-hero):not(.flat), .story-left .flat > * { margin-top: var(--s4); }
+}
 details.summary > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding-top: var(--s3); border-top: 4px solid var(--ink); cursor: pointer; list-style: none; }
 details.summary > summary::-webkit-details-marker { display: none; }
 details.summary > summary h2 { margin: 0; }
@@ -495,7 +500,7 @@ details.summary > summary + p { margin-top: var(--s3); }
   .story-left { display: contents; }
   .story-left .story-hero { order: 0; aspect-ratio: 16 / 9; }
   .story-right { order: 1; }
-  .story-side { order: 2; margin-top: 0; }
+  .story-left > :not(.story-hero):not(.flat), .story-left .flat > * { order: 2; }
 }
 @media print { details.summary:not([open]) > :not(summary) { display: block; } }
 
@@ -717,7 +722,7 @@ details.summary > summary + p { margin-top: var(--s3); }
 .story-hero:has(img.img) { min-height: 220px; }
 .main-story .media img.img, .thumb-row .media img.img, .story-hero img.img { position: relative; inset: auto; height: auto; max-height: 520px; object-fit: contain; }
 .thumb-row .media img.img { max-height: 150px; }
-/* The column heights are estimated for a 353px main picture and ~146px thumbnails (lib/balance.ts), so the
+/* The column heights are estimated for a 353px main picture and ~146px thumbnails (the front page), so the
    pictures keep their own proportions only inside that range: a tall photo is shown whole, but narrower. */
 .main-story .media img.img { max-height: 400px; }
 .card .media img.img, .row .media img.img { object-position: center 30%; }

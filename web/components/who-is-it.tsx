@@ -6,6 +6,7 @@ import { guessLabel, isRight, type Clue } from "@/lib/games";
 import { entityHref } from "@/lib/graphlayout";
 import { SITE_URL } from "@/lib/site";
 import { MAX_GUESSES, dayNumber } from "@/lib/wordle";
+import GameEnd from "./game-end";
 import { copyText, useSaved } from "./use-saved";
 
 // Real headlines about one name with the name blanked out. Three show to begin with and each wrong guess shows one
@@ -79,7 +80,8 @@ export default function WhoIsIt({ day, answer, clues, names, stories, publishers
           <button type="button" className="btn primary" onClick={share}>
             Share your result
           </button>
-          <p className="fine-print">{message || "A new name every day."}</p>
+          {message && <p className="fine-print">{message}</p>}
+          <GameEnd slug="who" day={day} />
         </div>
       ) : (
         <>

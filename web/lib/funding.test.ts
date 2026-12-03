@@ -44,7 +44,7 @@ for (const title of [
 assert.equal(parseRound(story("8", "Acme raises $5 from friends"))?.amount, null);
 assert.equal(parseRound(story("9", "Acme raises funds at a $3 Bn valuation"))?.amount, null);
 
-// The same round from several outlets is one row with every source; a round with no company stays alone.
+// The same round from several outlets is one row with every source; a story with no company is not a row.
 const merged = rounds([
   story("a", "Botsync raises $11 Mn to connect robots", "entrackr.com"),
   story("b", "Botsync raises $11 Mn in Series A", "inc42.com"),
@@ -52,10 +52,20 @@ const merged = rounds([
   story("d", "Beta raises $11 Mn to do things", "inc42.com"),
   story("e", "Ribbit Capital sells stake in Groww", "entrackr.com"),
 ]);
-assert.equal(merged.rounds.length, 3);
+assert.equal(merged.rounds.length, 2);
 const botsync = merged.rounds.find((x) => x.company === "Botsync");
 assert.deepEqual([botsync?.stories.length, botsync?.stage], [2, "Series A"]);
-assert.equal(merged.other.length, 1);
+assert.equal(merged.other.length, 2); // "Raises $11 Mn to build robots" names no company; the stake sale is not a round
+
+// "Centre leads Soket AI's $27 million seed round": the possessive names the company, and "Soket" with the same
+// amount is the same company, so three outlets make one row.
+const soket = rounds([
+  story("s1", "Soket AI raises $27 million in seed round", "techcrunch.com"),
+  story("s2", "Centre leads Soket AI’s $27 million seed round amid sovereign AI push", "entrackr.com"),
+  story("s3", "India leads Soket's $27M round after VCs balked at its AI model ambitions", "inc42.com"),
+]);
+assert.equal(soket.rounds.length, 1);
+assert.deepEqual([soket.rounds[0].company, soket.rounds[0].stories.length, soket.other.length], ["Soket AI", 3, 0]);
 
 // An intent phrase before the verb is not part of the company name.
 const khosla = parseRound({ id: "k", title: "Khosla Ventures files to raise $6 Bn for new funds", source: "x.com", time: "" });
@@ -67,7 +77,7 @@ assert.equal(formatAmount({ millions: 11, currency: "USD" }), "$11 Mn");
 assert.equal(formatAmount({ millions: 7.5, currency: "USD" }), "$7.5 Mn");
 assert.equal(formatAmount({ millions: 1200, currency: "USD" }), "$1.2 Bn");
 assert.equal(formatAmount({ millions: 19050, currency: "INR" }), "₹1,905 Cr");
-assert.deepEqual(totals(merged.rounds), { USD: 33 });
+assert.deepEqual(totals(merged.rounds), { USD: 22 }); // the story with no company is not counted
 
 // Filters.
 assert.deepEqual(["Pre-Seed", "Series A", "Series C+", "Growth", "Venture Debt", ""].map(stageGroup), ["Seed", "Series A", "Series B+", "Growth", "Other", ""]);

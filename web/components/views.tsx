@@ -99,7 +99,8 @@ export async function HomeView({ view, sources, now }: { view: View; sources: So
   const newest = [...leftover].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 5);
   leftover = leftover.filter((i) => !newest.includes(i));
   const band = leftover.slice(0, 4);
-  const more = leftover.slice(4, 12);
+  // Whole rows of four only: a fifth card would sit alone on a second row.
+  const more = leftover.slice(4, 4 + Math.min(2, Math.floor((leftover.length - 4) / 4)) * 4);
   const shown = [main, ...left, ...compact, ...rows, ...trending, ...newest, ...band, ...more];
   const used = new Set(shown.map((i) => i.id));
   // The section rows below skip an event the page already shows, whichever outlet's story it was.

@@ -451,7 +451,7 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 /* A story page opens like the front page's lead story: the picture on the left, the facts on the right (headline,
    who and when, why it matters, the key figures, the buttons). The reading sits below in a narrower column, and
    the long summary is folded away until asked for, so the page is not a stack of boxes. */
-.story { max-width: 1040px; }
+.story { max-width: none; }
 /* Two columns that flow on their own: the picture and then the background on the left, the facts and then the reading
    on the right. Neither waits for the other, so there are no gaps and the text is as wide as the column beside the picture. */
 .story-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); align-items: start; margin-top: var(--s3); }

@@ -759,3 +759,11 @@ Stars (revising): replace the old "My markers" and the notes that followed; ther
 - **Implementation Summary**: A page of the figures (money, percentages, counts) in the week's 24 most important stories, each linked to its story. A percentage from 0 to 100 gets a small bar. Numbers are picked out by rules, not checked against the source, and the page says so.
 - **Data & Schema Dependencies**: The cached 7-day digest with `detail=1`; no new storage.
 - **Production Trade-Offs**: Rules miss figures written in words and can mislabel one. There is no map: the India map was removed on 2026-11-25 and its outline was never checked against Survey of India borders, so a map needs that check first.
+
+### Story page layout
+- **Status**: Modified
+- **Last Updated**: 2026-12-03 (uncommitted)
+- **Entry Points / Key Files**: `web/app/story/[id]/page.tsx` (`.story-head`, `.story-intro`, `.story-actions`, `.story-body`); the `.story-head` block in `web/app/globals.css`
+- **Implementation Summary**: A story page opens like the front page's lead story: the picture on the left (4:3) and, on the right, the headline, publisher and time, the "why it matters" callout, the key figures, and one row of buttons (Read the full article, Save for later, Share). Below sits a narrower reading column: text size controls, Background / Who it affects / What to watch, "The short version" with the entity chips, and a one-line note that Postpaper is not the publisher. "In more detail" is a collapsed `<details>` (it prints open). Below 900 px the picture goes on top and everything stacks. The three share links are one "Share" menu (`Share compact`) instead of a row, and the separate big "Read the full article" block is gone.
+- **Data & Schema Dependencies**: None; same story JSON as before.
+- **Production Trade-Offs**: `GET /story/{id}` does not return `long` (only `/digest?detail=1` does), so "In more detail" never shows on a story page today; it is kept for when the endpoint carries it. The `.story-body .extras` rule overrides the front page's `.extras` grid, which shares the class name.

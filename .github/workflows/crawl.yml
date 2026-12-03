@@ -181,4 +181,13 @@ jobs:
           MAIL_SPONSOR_URL: ${{ vars.MAIL_SPONSOR_URL }}
         run: |
           CGO_ENABLED=0 go build -trimpath -tags timetzdata -ldflags="-s -w" -o senddigest ./cmd/senddigest
+          # The morning run (started 06:15 IST by the edge Worker's cron) holds the mail until 07:00 IST. Any other run, or a
+          # late one, sends at once; a second run on the same day finds everyone already mailed.
+          now=$(date +%s)
+          target=$(TZ=Asia/Kolkata date -d 07:00 +%s)
+          hour=$(TZ=Asia/Kolkata date +%H)
+          if [ "$hour" -ge 6 ] && [ "$now" -lt "$target" ]; then
+            echo "waiting $((target - now)) s for 07:00 IST"
+            sleep $((target - now))
+          fi
           ./senddigest

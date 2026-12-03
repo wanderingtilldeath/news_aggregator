@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from './worker.js';
+import worker, { CRAWL_CRON } from './worker.js';
 
 const SECRET = 's3cret-value';
 const hook = (headers = {}, body = JSON.stringify({ message: { chat: { id: 1, type: 'private' }, text: '/help' } })) =>
@@ -158,4 +158,30 @@ test('the cron pings the origin health page and never throws, even when the orig
   await worker.scheduled({}, { ORIGIN: 'https://origin.test' }, ctx);
   await Promise.all(ctx.jobs);
   assert.deepEqual(seen, ['https://origin.test/digest.html']);
+});
+
+test('the 06:15 IST cron asks GitHub to run the crawl workflow, and never throws', async (t) => {
+  const real = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), init });
+    throw new Error('github down');
+  };
+  t.after(() => {
+    globalThis.fetch = real;
+  });
+  const env = { ORIGIN: 'https://origin.test', GH_REPO: 'o/r', GH_DISPATCH_TOKEN: 'tok' };
+  const ctx = ctxOf();
+  await worker.scheduled({ cron: CRAWL_CRON }, env, ctx);
+  await Promise.all(ctx.jobs);
+  assert.equal(seen.length, 1, 'only GitHub is called, not the origin');
+  assert.equal(seen[0].url, 'https://api.github.com/repos/o/r/actions/workflows/crawl.yml/dispatches');
+  assert.equal(seen[0].init.method, 'POST');
+  assert.equal(seen[0].init.headers.Authorization, 'Bearer tok');
+
+  seen.length = 0;
+  const bare = ctxOf();
+  await worker.scheduled({ cron: CRAWL_CRON }, { ORIGIN: 'https://origin.test' }, bare);
+  await Promise.all(bare.jobs);
+  assert.equal(seen.length, 0, 'without the token nothing is called');
 });

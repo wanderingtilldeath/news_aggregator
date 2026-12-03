@@ -47,10 +47,40 @@ const FILES = {
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const IST_MS = (5 * 60 + 30) * 60 * 1000;
 
+// Must equal the second entry of crons in wrangler.toml: 06:15 IST, so the crawl is done before the 07:00 mail.
+export const CRAWL_CRON = '45 0 * * *';
+
+// Asks GitHub to run crawl.yml. Needs the GH_DISPATCH_TOKEN secret (a fine-grained token with Actions: write on the repo).
+// Never throws: a failed dispatch is logged, and the repo's own schedule is still the backup.
+async function dispatchCrawl(env) {
+  if (!env.GH_DISPATCH_TOKEN || !env.GH_REPO) return;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/crawl.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'news-digest-edge',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (res.status !== 204) console.error('crawl dispatch failed', res.status);
+  } catch (err) {
+    console.error('crawl dispatch failed', String(err));
+  }
+}
+
 export default {
-  // Cron (wrangler.toml [triggers]): keep the free Render API from sleeping, so a sign-up or confirm never waits for a cold start.
+  // Crons (wrangler.toml [triggers]). CRAWL_CRON starts the daily crawl-and-mail workflow, because GitHub's own schedule is
+  // best-effort and drops runs; every other cron keeps the free Render API from sleeping, so a sign-up or confirm never waits for a cold start.
   // /digest.html is Render's health check page: static, so the ping wakes Render but never Neon (keeping Neon awake would use up its free quota).
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    if (event && event.cron === CRAWL_CRON) {
+      ctx.waitUntil(dispatchCrawl(env));
+      return;
+    }
     ctx.waitUntil(fetch(new URL('/digest.html', env.ORIGIN), { signal: AbortSignal.timeout(60_000) }).catch(() => {}));
   },
 

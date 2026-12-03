@@ -4,6 +4,7 @@ import { useState } from "react";
 import { arrow, closeness, distanceKm, type Country } from "@/lib/games";
 import { SITE_URL } from "@/lib/site";
 import { MAX_GUESSES, dayNumber } from "@/lib/wordle";
+import GameEnd from "./game-end";
 import { copyText, useSaved } from "./use-saved";
 
 type Lite = Pick<Country, "name" | "lat" | "lon">;
@@ -62,7 +63,8 @@ export default function CountryGuess({ day, target, list }: { day: string; targe
           <button type="button" className="btn primary" onClick={share}>
             Share your result
           </button>
-          <p className="fine-print">{message || "A new country every day."}</p>
+          {message && <p className="fine-print">{message}</p>}
+          <GameEnd slug="countries" day={day} />
         </div>
       ) : (
         <>

@@ -182,11 +182,8 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </header>
 
-        <div className="story-body">
-          <div className="story-tools">
-            <ReadingControls />
-          </div>
-        {hasExtra && (
+        <div className={hasExtra ? "story-body" : "story-body solo"}>
+          {hasExtra && <aside className="story-side">
           <dl className="extras" aria-label="Background and what to watch">
             {extra?.context && (
               <div>
@@ -209,8 +206,11 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
               </div>
             )}
           </dl>
-        )}
-
+          </aside>}
+          <div className="story-main">
+          <div className="story-tools">
+            <ReadingControls />
+          </div>
 
         <section aria-label="Summary" className="summary">
           <div className="summary-head">
@@ -301,6 +301,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
               Postpaper writes a short summary of each story and links to <a href={external} target="_blank" rel="noopener noreferrer">{publisher}</a>, the publisher. We are not the publisher.
             </p>
           )}
+          </div>
         </div>
       </article>
 

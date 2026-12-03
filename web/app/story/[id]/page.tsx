@@ -122,7 +122,8 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           <Link href={`/?category=${encodeURIComponent(category)}`}>{catName(category)}</Link>
         </nav>
 
-        <header className="story-head">
+        <div className="story-layout">
+        <div className="story-left">
         {/* The picture sits over the site's tile, like on the cards: no image, or one that fails to
             load, leaves the tile instead of an empty space. */}
         <div className="media story-hero">
@@ -132,8 +133,33 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
             <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
           )}
         </div>
+          {hasExtra && <aside className="story-side">
+          <dl className="extras" aria-label="Background and what to watch">
+            {extra?.context && (
+              <div>
+                <dt>Background</dt>
+                <dd><Decoded text={extra.context} /></dd>
+              </div>
+            )}
+            {extra?.impact && (
+              <div>
+                <dt>Who it affects</dt>
+                <dd><Decoded text={extra.impact} /></dd>
+              </div>
+            )}
+            {extra?.next?.text && (
+              <div>
+                <dt>What to watch</dt>
+                <dd>
+                  {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} <Decoded text={extra.next.text} />
+                </dd>
+              </div>
+            )}
+          </dl>
+          </aside>}
+        </div>
 
-
+        <div className="story-right">
           <div className="story-intro">
         <h1>{title}</h1>
         <div className="byline">
@@ -180,33 +206,6 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
               <Share path={`/story/${it.id}`} title={title} compact />
             </div>
           </div>
-        </header>
-
-        <div className={hasExtra ? "story-body" : "story-body solo"}>
-          {hasExtra && <aside className="story-side">
-          <dl className="extras" aria-label="Background and what to watch">
-            {extra?.context && (
-              <div>
-                <dt>Background</dt>
-                <dd><Decoded text={extra.context} /></dd>
-              </div>
-            )}
-            {extra?.impact && (
-              <div>
-                <dt>Who it affects</dt>
-                <dd><Decoded text={extra.impact} /></dd>
-              </div>
-            )}
-            {extra?.next?.text && (
-              <div>
-                <dt>What to watch</dt>
-                <dd>
-                  {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} <Decoded text={extra.next.text} />
-                </dd>
-              </div>
-            )}
-          </dl>
-          </aside>}
           <div className="story-main">
           <div className="story-tools">
             <ReadingControls />
@@ -302,6 +301,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
             </p>
           )}
           </div>
+        </div>
         </div>
       </article>
 

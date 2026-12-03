@@ -122,6 +122,19 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           <Link href={`/?category=${encodeURIComponent(category)}`}>{catName(category)}</Link>
         </nav>
 
+        <header className="story-head">
+        {/* The picture sits over the site's tile, like on the cards: no image, or one that fails to
+            load, leaves the tile instead of an empty space. */}
+        <div className="media story-hero">
+          <SiteTile source={it.source} />
+          {image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
+          )}
+        </div>
+
+
+          <div className="story-intro">
         <h1>{title}</h1>
         <div className="byline">
           <span>
@@ -134,20 +147,6 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </span>
           <Importance value={it.importance} />
         </div>
-        <div className="story-tools">
-          <ReadingControls />
-          <BookmarkButton id={it.id} title={title} source={it.source} time={it.time} />
-        </div>
-
-        {/* The picture sits over the site's tile, like on the cards: no image, or one that fails to
-            load, leaves the tile instead of an empty space. */}
-        <div className="media story-hero">
-          <SiteTile source={it.source} />
-          {image && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
-          )}
-        </div>
 
         {it.why && (
           <aside className="callout">
@@ -156,6 +155,37 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </aside>
         )}
 
+
+        {figures.length > 0 && (
+          <section className="glance" aria-label="At a glance">
+            <ul>
+              {figures.map((f) => (
+                <li key={f.figure}>
+                  <b>{f.figure}</b>
+                  {f.label && <span>{f.label}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+
+            <div className="story-actions">
+              {external && (
+                <a className="btn primary" href={external} target="_blank" rel="noopener noreferrer">
+                  Read the full article <span aria-hidden="true">↗</span>
+                </a>
+              )}
+              <BookmarkButton id={it.id} title={title} source={it.source} time={it.time} />
+              <Share path={`/story/${it.id}`} title={title} compact />
+            </div>
+          </div>
+        </header>
+
+        <div className="story-body">
+          <div className="story-tools">
+            <ReadingControls />
+          </div>
         {hasExtra && (
           <dl className="extras" aria-label="Background and what to watch">
             {extra?.context && (
@@ -180,6 +210,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
             )}
           </dl>
         )}
+
 
         <section aria-label="Summary" className="summary">
           <div className="summary-head">
@@ -209,26 +240,16 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </section>
 
         {it.long && (
-          <section aria-label="In more detail" className="summary detail">
-            <h2>In more detail</h2>
+          <details className="summary detail">
+            <summary>
+              <h2>In more detail</h2>
+            </summary>
             {it.long.split(/\n{2,}/).map((p, i) => (
-              <p key={i}><Decoded text={p} /></p>
+              <p key={i}>
+                <Decoded text={p} />
+              </p>
             ))}
-          </section>
-        )}
-
-        {figures.length > 0 && (
-          <section className="glance" aria-label="At a glance">
-            <h2>At a glance</h2>
-            <ul>
-              {figures.map((f) => (
-                <li key={f.figure}>
-                  <b>{f.figure}</b>
-                  {f.label && <span>{f.label}</span>}
-                </li>
-              ))}
-            </ul>
-          </section>
+          </details>
         )}
 
         {it.entities && it.entities.length > 0 && (
@@ -275,16 +296,12 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </section>
         )}
 
-        <Share path={`/story/${it.id}`} title={title} label="Share this story" />
-
-        {external && (
-          <div className="read-on">
-            <a className="btn primary big" href={external} target="_blank" rel="noopener noreferrer">
-              Read the full article at {publisher} <span aria-hidden="true">↗</span>
-            </a>
-            <p>Postpaper writes a short summary of each story and links to the publisher. We are not the publisher.</p>
-          </div>
-        )}
+          {external && (
+            <p className="read-on">
+              Postpaper writes a short summary of each story and links to <a href={external} target="_blank" rel="noopener noreferrer">{publisher}</a>, the publisher. We are not the publisher.
+            </p>
+          )}
+        </div>
       </article>
 
       {related.length > 0 && (

@@ -277,7 +277,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </section>
 
         {it.long && (
-          <details className="summary detail">
+          <details className="summary detail" open>
             <summary>
               <h2>In more detail</h2>
             </summary>
@@ -289,14 +289,29 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </details>
         )}
 
+        {/* The article's own first sentences, unless they are already the short version above. */}
+        {it.lead && whole.length >= 2 && (
+          <section aria-label="How the story begins" className="summary">
+            <div className="summary-head">
+              <h2>How the story begins</h2>
+            </div>
+            <p><Decoded text={it.lead} /></p>
+          </section>
+        )}
+
         {it.entities && it.entities.length > 0 && (
-          <p className="entity-chips" aria-label="People, places and organisations in this story">
-            {it.entities.map((name) => (
-              <span key={name} className="chip">
-                {name}
-              </span>
-            ))}
-          </p>
+          <section aria-label="Who and what is involved" className="summary">
+            <div className="summary-head">
+              <h2>Who and what is involved</h2>
+            </div>
+            <p className="entity-chips">
+              {it.entities.map((name) => (
+                <span key={name} className="chip">
+                  {name}
+                </span>
+              ))}
+            </p>
+          </section>
         )}
 
           {external && (

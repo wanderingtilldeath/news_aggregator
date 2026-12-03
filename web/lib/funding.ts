@@ -117,7 +117,9 @@ export function parseRound(it: Pick<Item, "id" | "title" | "why" | "summary" | "
   } else if (led) {
     investors = [led[1].trim()];
     const target = /\b(?:on|in|into)\s+(.+?)(?=\s+(?:to|as|for|and|with)\b|[,:–—]|$)/i.exec(led[2]);
-    company = target ? companyBefore(target[1]) : "";
+    // "Centre leads Soket AI's $27 million seed round": the company is the possessive before the amount.
+    const owner = /^\s+(.+?)['’]s\s/.exec(led[2]);
+    company = target ? companyBefore(target[1]) : owner ? companyBefore(owner[1]) : "";
   } else {
     return null;
   }
@@ -138,10 +140,10 @@ export function parseRound(it: Pick<Item, "id" | "title" | "why" | "summary" | "
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 // rounds reads the stories and merges the ones that report the same round (the same company, amount and
-// currency), since several outlets cover most rounds. Newest first. A round with no company is never merged.
+// currency), since several outlets cover most rounds; "Soket" and "Soket AI" with the same amount are one company.
+// Newest first. A story that names no company is not a row (a table of companies cannot show it): it goes to other.
 export function rounds<T extends Pick<Item, "id" | "title" | "why" | "summary" | "source" | "time">>(items: T[]): { rounds: Round[]; other: T[] } {
-  const merged = new Map<string, Round>();
-  const solo: Round[] = [];
+  const merged: Round[] = [];
   const other: T[] = [];
 
   for (const it of items) {
@@ -150,20 +152,30 @@ export function rounds<T extends Pick<Item, "id" | "title" | "why" | "summary" |
       other.push(it);
       continue;
     }
-    const key = r.company && r.amount ? `${norm(r.company)}|${r.amount.currency}${r.amount.millions}` : "";
-    const have = key ? merged.get(key) : undefined;
-    if (!have) {
-      if (key) merged.set(key, r);
-      else solo.push(r);
+    if (!r.company) {
+      other.push(it);
       continue;
     }
+    const mine = norm(r.company);
+    const have = r.amount
+      ? merged.find((m) => {
+          if (m.amount?.currency !== r.amount!.currency || m.amount.millions !== r.amount!.millions) return false;
+          const theirs = norm(m.company);
+          return theirs === mine || (Math.min(theirs.length, mine.length) >= 3 && (theirs.startsWith(mine) || mine.startsWith(theirs)));
+        })
+      : undefined;
+    if (!have) {
+      merged.push(r);
+      continue;
+    }
+    if (r.company.length > have.company.length) have.company = r.company;
     have.stories.push(...r.stories);
     have.stage ||= r.stage;
     if (!have.investors.length) have.investors = r.investors;
     if (Date.parse(r.time) > Date.parse(have.time)) have.time = r.time;
   }
 
-  const all = [...merged.values(), ...solo].sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
+  const all = merged.sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
   return { rounds: all, other };
 }
 

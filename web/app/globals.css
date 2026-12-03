@@ -97,8 +97,11 @@ input[type=email]:focus { border-color: var(--focus); }
 :root[data-theme="dark"] .mast-row { border-top: 3px solid var(--accent); }
 
 /* ---------- sections bar: sticky, text only, with search and Subscribe ---------- */
-.sectionbar { position: sticky; top: 0; z-index: 30; margin-top: var(--s4); background: var(--bg); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-.sectionbar .bar { display: flex; align-items: center; gap: var(--s4); height: 52px; }
+.sectionbar { position: sticky; top: 0; z-index: 30; margin-top: var(--s4); background: var(--bg); }
+/* The two rules are drawn inside the page column, like the masthead's, not across the whole window; the background stays full width so stories do not show through when the bar sticks. */
+.sectionbar .bar::before, .sectionbar .bar::after { content: ""; position: absolute; left: var(--s5); right: var(--s5); border-top: 1px solid var(--ink); pointer-events: none; }
+.sectionbar .bar::before { top: 0; } .sectionbar .bar::after { bottom: 0; }
+.sectionbar .bar { position: relative; display: flex; align-items: center; gap: var(--s4); height: 52px; }
 .primary-nav { display: flex; align-items: center; gap: clamp(var(--s3), 1.8vw, var(--s5)); flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .primary-nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-size: var(--t-sm); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
 .primary-nav a:hover { color: var(--accent); }
@@ -247,6 +250,8 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .page-head { margin: var(--s5) 0 var(--s6); }
 .sectionhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); margin: var(--s5) 0 var(--s6); }
 .sectionhead h1 { font: 500 var(--t-3xl)/1.1 var(--serif); letter-spacing: -.02em; }
+.sectionhead { padding-top: var(--s4); border-top: 4px solid var(--ink); }
+:root[data-theme="dark"] .sectionhead { border-top: 3px solid var(--accent); }
 .sectionhead.lg { margin-bottom: var(--s3); }
 .sectionhead.lg h1 { font-size: var(--t-4xl); }
 .fund-sub { max-width: 46rem; margin: 0 0 var(--s5); color: var(--ink-2); font-size: var(--t-md); }
@@ -324,10 +329,14 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 @keyframes sk { to { background-position: -200% 0; } }
 
 /* ---------- secondary pages: quiz, archive, weekly, confirm ---------- */
-.page { max-width: 740px; margin: 0 auto; padding: var(--s8) var(--s5) var(--s9); }
+.page { max-width: 740px; margin: 0 auto; padding: var(--s6) var(--s5) var(--s9); }
 .page h1 { font: 500 var(--t-3xl)/1.1 var(--serif); letter-spacing: -.02em; }
-.page > h1:first-child::before { content: ""; display: block; width: 36px; height: 3px; margin-bottom: var(--s3); background: var(--accent); }
-.page .lead-in { color: var(--ink-2); margin: var(--s3) 0 var(--s6); font-size: var(--t-lg); }
+/* The inside-page head, shared by every page: the front page's double rule (a heavy rule above, a hairline pair below)
+   around a serif title, then a serif lead-in. Dark mode puts the accent on the top rule, as the masthead does. */
+.page > h1:first-child, .narrow > h1:first-child, .page-title { position: relative; padding: var(--s4) 0; margin-bottom: var(--s4); border-top: 4px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.page > h1:first-child::after, .narrow > h1:first-child::after, .page-title::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; border-bottom: 1px solid var(--ink); }
+:root[data-theme="dark"] .page > h1:first-child, :root[data-theme="dark"] .narrow > h1:first-child, :root[data-theme="dark"] .page-title { border-top: 3px solid var(--accent); }
+.page .lead-in { color: var(--ink-2); margin: var(--s5) 0 var(--s6); font: italic 400 var(--t-lg)/1.5 var(--serif); }
 .subnav { display: flex; gap: var(--s2); flex-wrap: wrap; margin: var(--s5) 0 var(--s6); }
 .subnav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--s4); border-radius: 999px; border: 1px solid var(--line-strong); font-size: var(--t-md); font-weight: 600; }
 .subnav a[aria-current=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
@@ -389,8 +398,8 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .rank .meta { margin-top: var(--s1); padding: 0; }
 .printbar { display: flex; justify-content: flex-end; margin: 0 0 var(--s4); }
 .printbar button { min-height: 40px; padding: 0 var(--s4); border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; font-weight: 600; }
-.narrow { max-width: 520px; margin: 0 auto; padding: var(--s9) var(--s5); }
-.narrow h1 { font: 500 var(--t-2xl)/1.15 var(--serif); margin-bottom: var(--s2); }
+.narrow { max-width: 520px; margin: 0 auto; padding: var(--s6) var(--s5) var(--s9); }
+.narrow h1 { font: 500 var(--t-2xl)/1.15 var(--serif); }
 .narrow p { margin-bottom: var(--s4); color: var(--ink-2); }
 .narrow button { min-height: 44px; padding: 0 var(--s5); border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); font-weight: 650; }
 .empty-card { text-align: center; border: 1px dashed var(--line-strong); border-radius: var(--r-md); padding: var(--s8) var(--s5); margin: var(--s4) 0; }
@@ -493,6 +502,7 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 }
 @media (max-width: 680px) {
   .wrap, main.content { padding-left: var(--s4); padding-right: var(--s4); }
+  .sectionbar .bar::before, .sectionbar .bar::after { left: var(--s4); right: var(--s4); }
   .today-n { font-size: 2.25rem; } .today-t { font-size: 10px; }
   .logo-lg { font-size: 2.1rem; }
   .bar-sep { display: none; }

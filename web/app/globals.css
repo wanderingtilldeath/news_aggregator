@@ -442,44 +442,6 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .btn.big { min-height: 52px; padding: 0 var(--s6); font-size: var(--t-lg); }
 .read-on p { margin-top: var(--s3); color: var(--muted); font-size: var(--t-sm); max-width: 56ch; }
 .story-more { margin-top: var(--s7); }
-/* A story page opens like the front page's lead story: the picture on the left, the facts on the right (headline,
-   who and when, why it matters, the key figures, the buttons). The reading sits below in a narrower column, and
-   the long summary is folded away until asked for, so the page is not a stack of boxes. */
-.story { max-width: 1040px; }
-.story-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); align-items: stretch; margin-top: var(--s3); }
-/* The picture fills the height of the facts beside it (cropped to fit), so the two columns end together. */
-.story-head .story-hero, .story-head .story-hero:has(img.img) { margin-top: 0; aspect-ratio: auto; min-height: 280px; height: 100%; }
-.story-head .story-hero img.img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: center 30%; }
-.story-intro { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
-.story-intro h1 { margin: 0; font-size: clamp(1.75rem, 3vw, 2.5rem); }
-.story-intro .byline, .story-intro .callout, .story-intro .glance { margin: 0; }
-.story-intro .callout { padding: var(--s3) var(--s4); }
-.story-intro .callout p { font-size: var(--t-lg); }
-.story-actions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
-/* The reading mirrors the head: background and what to watch under the picture, the summary under the facts. */
-.story-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-areas: "side main"; gap: var(--s7); align-items: start; margin-top: var(--s7); }
-.story-body.solo { display: block; max-width: 720px; margin-inline: auto; }
-.story-side { grid-area: side; }
-.story-main { grid-area: main; min-width: 0; }
-.story-main > .story-tools { margin: 0 0 var(--s3); }
-.story-main > .summary:first-of-type { margin-top: 0; }
-.story-side .extras { display: block; margin: 0; }
-.story-side .extras dd { margin: 0; }
-.story-side .extras > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s3) 0; }
-details.summary > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding-top: var(--s3); border-top: 4px solid var(--ink); cursor: pointer; list-style: none; }
-details.summary > summary::-webkit-details-marker { display: none; }
-details.summary > summary h2 { margin: 0; }
-details.summary > summary::after { content: "+"; font: 400 var(--t-2xl)/1 var(--sans); color: var(--accent); }
-details.summary[open] > summary::after { content: "\2212"; }
-details.summary > summary + p { margin-top: var(--s3); }
-.story-body .read-on { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); font-size: var(--t-sm); color: var(--muted); }
-.story-body .read-on a { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 900px) {
-  .story-head { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
-  .story-head .story-hero, .story-head .story-hero:has(img.img) { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
-  .story-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "side"; gap: var(--s6); margin-top: var(--s6); }
-}
-@media print { details.summary:not([open]) > :not(summary) { display: block; } }
 
 /* ---------- source type, and the other outlets of a story ---------- */
 .stype { display: inline-block; padding: 1px 8px; margin-left: var(--s2); border: 1px solid var(--line-strong); border-radius: 999px; font-size: var(--t-xs); font-weight: 600; letter-spacing: .02em; color: var(--ink-2); white-space: nowrap; vertical-align: 1px; }

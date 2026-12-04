@@ -454,10 +454,12 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .story { max-width: none; }
 /* Two columns that flow on their own: the picture and then the background on the left, the facts and then the reading
    on the right. Neither waits for the other, so there are no gaps and the text is as wide as the column beside the picture. */
-.story-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); align-items: start; margin-top: var(--s3); }
+.story-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); align-items: start; margin-top: var(--s3); padding-top: var(--s5); border-top: 4px solid var(--ink); }
+:root[data-theme="dark"] .story-layout { border-top: 3px solid var(--accent); }
 .story-left, .story-right { min-width: 0; }
-.story-left .story-hero, .story-left .story-hero:has(img.img) { margin-top: 0; aspect-ratio: 4 / 3; min-height: 0; height: auto; }
-.story-left .story-hero img.img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: center 30%; }
+/* The picture keeps its own shape, as on the front page (the rule for .story-hero:has(img.img) further down): never cropped.
+   The 4:3 box is only for the site tile that stands in when a story has no picture. */
+.story-left .story-hero { margin-top: 0; aspect-ratio: 4 / 3; }
 .story-intro { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .story-intro h1 { margin: 0; font-size: clamp(1.75rem, 3vw, 2.5rem); }
 .story-intro .byline, .story-intro .callout, .story-intro .glance { margin: 0; }
@@ -1075,7 +1077,7 @@ html[data-rsize="1"] { --read-scale: 1.12; }
 html[data-rsize="2"] { --read-scale: 1.25; }
 html[data-rsize="3"] { --read-scale: 1.4; }
 html[data-rwidth="n"] .story { max-width: 620px; }
-html[data-rwidth="w"] .story { max-width: 960px; }
+html[data-rwidth="w"] .story { max-width: none; } /* Wide is the front page's width */
 
 /* bookmarks: the round icon over a card, the labelled button on a story page, and the list */
 .card { position: relative; }

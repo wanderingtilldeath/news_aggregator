@@ -12,7 +12,6 @@ import ReadProgress from "@/components/read-progress";
 import ReadingControls from "@/components/reading-controls";
 import SaveNote from "@/components/save-note";
 import Banner from "@/components/hero";
-import FitColumns from "@/components/fit-columns";
 import Share from "@/components/share";
 import { getConcepts, getDigest, getStory, imageSrc, safeURL, type Item } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
@@ -94,7 +93,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
 
   // More from the same section, from the same cached call the section page makes.
   const more = await getDigest({ days: "7", category, pageSize: 8 }).catch(() => null);
-  const related = oneEach((more?.items ?? []).filter((x) => x.id !== it.id && !sameStory(x, it))).slice(0, 3);
+  const related = oneEach((more?.items ?? []).filter((x) => x.id !== it.id && !sameStory(x, it))).slice(0, 4);
   // The glossary terms this story uses, matched in its own text (nothing is stored per story).
   const concepts = mentioned([it.title, it.why, ...(it.summary ?? []), it.lead].filter(Boolean).join(" "), await getConcepts());
 
@@ -124,85 +123,6 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </nav>
 
         <div className="story-layout">
-        {/* The left column takes the height of the right one and shows as much of this list as fits, in order (see
-            FitColumns): the picture, then the background, then concepts, coverage and more from the section. A
-            heading sits inside the first item of its list, so a cut never leaves a heading alone. */}
-        <div className="story-left">
-          {/* The picture sits over the site's tile, like on the cards: no image, or one that fails to
-              load, leaves the tile instead of an empty space. */}
-          <div className="media story-hero">
-            <SiteTile source={it.source} />
-            {image && (
-              <>
-                {/* The same picture, blurred, fills any bars a tall picture leaves beside it (see Media). */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="bd" src={image} alt="" aria-hidden="true" referrerPolicy="no-referrer" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
-              </>
-            )}
-          </div>
-          {hasExtra && (
-            <dl className="extras flat" aria-label="Background and what to watch">
-              {extra?.context && (
-                <div>
-                  <dt>Background</dt>
-                  <dd><Decoded text={extra.context} /></dd>
-                </div>
-              )}
-              {extra?.impact && (
-                <div>
-                  <dt>Who it affects</dt>
-                  <dd><Decoded text={extra.impact} /></dd>
-                </div>
-              )}
-              {extra?.next?.text && (
-                <div>
-                  <dt>What to watch</dt>
-                  <dd>
-                    {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} <Decoded text={extra.next.text} />
-                  </dd>
-                </div>
-              )}
-            </dl>
-          )}
-          {concepts.length > 0 && (
-            <ul className="flat fill" aria-label="Concepts in this story">
-              {concepts.slice(0, 2).map((c, i) => (
-                <li key={c.term}>
-                  {i === 0 && <h2>Concepts in this story</h2>}
-                  <b><Link href={`/concepts#${conceptId(c.term)}`}>{c.term}</Link></b>
-                  <p>{c.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {it.also && it.also.length > 0 && (
-            <ul className="flat also fill" aria-label={thread ? "The story so far" : "Also covered by"}>
-              {(thread ?? it.also).slice(0, 4).map((o, i) => (
-                <li key={o.id} className={o.id === it.id ? "here" : undefined}>
-                  {i === 0 && <h2>{thread ? "The story so far" : "Also covered by"}</h2>}
-                  {thread && <time dateTime={o.time}>{shortDay(o.time)}</time>}
-                  {o.id === it.id ? <b aria-current="true">{cleanTitle(o.title)}</b> : <Link href={`/story/${encodeURIComponent(o.id)}`}>{cleanTitle(o.title)}</Link>}
-                  <span>{o.id === it.id ? "you are here" : hostName(o.source)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {related.length > 0 && (
-            <ul className="flat also fill" aria-label={`More in ${catName(category)}`}>
-              {related.map((r, i) => (
-                <li key={r.id}>
-                  {i === 0 && <h2>More in {catName(category)}</h2>}
-                  <Link href={storyHref(r)}>{cleanTitle(r.title || r.url)}</Link>
-                  <span>{hostName(r.source)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="story-right">
           <div className="story-intro">
         <h1>{title}</h1>
         <div className="byline">
@@ -249,6 +169,20 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
               <Share path={`/story/${it.id}`} title={title} compact />
             </div>
           </div>
+          {/* The picture sits over the site's tile, like on the cards: no image, or one that fails to
+              load, leaves the tile instead of an empty space. */}
+          <div className="media story-hero">
+            <SiteTile source={it.source} />
+            {image && (
+              <>
+                {/* The same picture, blurred, fills any bars a tall picture leaves beside it (see Media). */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="bd" src={image} alt="" aria-hidden="true" referrerPolicy="no-referrer" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
+              </>
+            )}
+          </div>
           <div className="story-main">
           <div className="story-tools">
             <ReadingControls />
@@ -282,7 +216,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </section>
 
         {it.long && (
-          <details className="summary detail">
+          <details className="summary detail" open>
             <summary>
               <h2>In more detail</h2>
             </summary>
@@ -294,42 +228,99 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </details>
         )}
 
-        {/* Secondary reading, closed until asked for, so the page has one path: headline, why it matters, the short version. */}
-        {((it.lead && whole.length >= 2) || (it.entities && it.entities.length > 0)) && (
-          <details className="summary detail">
-            <summary>
-              <h2>More on this story</h2>
-            </summary>
-            {it.lead && whole.length >= 2 && (
-              <>
-                <h3 className="sub-h">How the story begins</h3>
-                <p><Decoded text={it.lead} /></p>
-              </>
-            )}
-            {it.entities && it.entities.length > 0 && (
-              <>
-                <h3 className="sub-h">Who and what is involved</h3>
-                <p className="entity-chips">
-                  {it.entities.map((name) => (
-                    <span key={name} className="chip">
-                      {name}
-                    </span>
-                  ))}
-                </p>
-              </>
-            )}
-          </details>
+        {/* The article's own first sentences, unless they are already the short version above. */}
+        {it.lead && whole.length >= 2 && (
+          <section aria-label="How the story begins" className="summary">
+            <div className="summary-head">
+              <h2>How the story begins</h2>
+            </div>
+            <p><Decoded text={it.lead} /></p>
+          </section>
         )}
+
+        {it.entities && it.entities.length > 0 && (
+          <section aria-label="Who and what is involved" className="summary">
+            <div className="summary-head">
+              <h2>Who and what is involved</h2>
+            </div>
+            <p className="entity-chips">
+              {it.entities.map((name) => (
+                <span key={name} className="chip">
+                  {name}
+                </span>
+              ))}
+            </p>
+          </section>
+        )}
+
+          </div>
+          <div className="story-more-info">
+          {hasExtra && (
+            <dl className="extras flat" aria-label="Background and what to watch">
+              {extra?.context && (
+                <div>
+                  <dt>Background</dt>
+                  <dd><Decoded text={extra.context} /></dd>
+                </div>
+              )}
+              {extra?.impact && (
+                <div>
+                  <dt>Who it affects</dt>
+                  <dd><Decoded text={extra.impact} /></dd>
+                </div>
+              )}
+              {extra?.next?.text && (
+                <div>
+                  <dt>What to watch</dt>
+                  <dd>
+                    {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} <Decoded text={extra.next.text} />
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {concepts.length > 0 && (
+            <ul className="flat fill" aria-label="Concepts in this story">
+              {concepts.slice(0, 4).map((c, i) => (
+                <li key={c.term}>
+                  {i === 0 && <h2>Concepts in this story</h2>}
+                  <b><Link href={`/concepts#${conceptId(c.term)}`}>{c.term}</Link></b>
+                  <p>{c.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {it.also && it.also.length > 0 && (
+            <ul className="flat also fill" aria-label={thread ? "The story so far" : "Also covered by"}>
+              {(thread ?? it.also).slice(0, 6).map((o, i) => (
+                <li key={o.id} className={o.id === it.id ? "here" : undefined}>
+                  {i === 0 && <h2>{thread ? "The story so far" : "Also covered by"}</h2>}
+                  {thread && <time dateTime={o.time}>{shortDay(o.time)}</time>}
+                  {o.id === it.id ? <b aria-current="true">{cleanTitle(o.title)}</b> : <Link href={`/story/${encodeURIComponent(o.id)}`}>{cleanTitle(o.title)}</Link>}
+                  <span>{o.id === it.id ? "you are here" : hostName(o.source)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {related.length > 0 && (
+            <ul className="flat also fill" aria-label={`More in ${catName(category)}`}>
+              {related.map((r, i) => (
+                <li key={r.id}>
+                  {i === 0 && <h2>More in {catName(category)}</h2>}
+                  <Link href={storyHref(r)}>{cleanTitle(r.title || r.url)}</Link>
+                  <span>{hostName(r.source)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          </div>
 
           {external && (
             <p className="read-on">
               Postpaper writes a short summary of each story and links to <a href={external} target="_blank" rel="noopener noreferrer">{publisher}</a>, the publisher. We are not the publisher.
             </p>
           )}
-          </div>
         </div>
-        </div>
-        <FitColumns selector=".story-left" below={900} />
       </article>
 
       <Banner />

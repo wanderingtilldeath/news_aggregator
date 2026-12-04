@@ -442,6 +442,7 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .summary h2 { font: 800 var(--t-md)/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
 .summary ul { padding-left: 1.2em; font-size: calc(var(--t-lg) * var(--read-scale, 1)); line-height: 1.6; }
 .summary li { margin: var(--s2) 0; text-wrap: pretty; }
+.sub-h { margin: var(--s4) 0 var(--s2); font: 650 var(--t-xs)/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .summary p { font-size: calc(var(--t-lg) * var(--read-scale, 1)); line-height: 1.65; }
 .summary .tags { margin-top: var(--s4); }
 .read-on { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--line); }

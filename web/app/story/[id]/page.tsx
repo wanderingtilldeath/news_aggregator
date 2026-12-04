@@ -94,7 +94,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
 
   // More from the same section, from the same cached call the section page makes.
   const more = await getDigest({ days: "7", category, pageSize: 8 }).catch(() => null);
-  const related = oneEach((more?.items ?? []).filter((x) => x.id !== it.id && !sameStory(x, it))).slice(0, 4);
+  const related = oneEach((more?.items ?? []).filter((x) => x.id !== it.id && !sameStory(x, it))).slice(0, 3);
   // The glossary terms this story uses, matched in its own text (nothing is stored per story).
   const concepts = mentioned([it.title, it.why, ...(it.summary ?? []), it.lead].filter(Boolean).join(" "), await getConcepts());
 
@@ -168,7 +168,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           )}
           {concepts.length > 0 && (
             <ul className="flat fill" aria-label="Concepts in this story">
-              {concepts.slice(0, 4).map((c, i) => (
+              {concepts.slice(0, 2).map((c, i) => (
                 <li key={c.term}>
                   {i === 0 && <h2>Concepts in this story</h2>}
                   <b><Link href={`/concepts#${conceptId(c.term)}`}>{c.term}</Link></b>
@@ -179,7 +179,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           )}
           {it.also && it.also.length > 0 && (
             <ul className="flat also fill" aria-label={thread ? "The story so far" : "Also covered by"}>
-              {(thread ?? it.also).slice(0, 6).map((o, i) => (
+              {(thread ?? it.also).slice(0, 4).map((o, i) => (
                 <li key={o.id} className={o.id === it.id ? "here" : undefined}>
                   {i === 0 && <h2>{thread ? "The story so far" : "Also covered by"}</h2>}
                   {thread && <time dateTime={o.time}>{shortDay(o.time)}</time>}
@@ -282,7 +282,7 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </section>
 
         {it.long && (
-          <details className="summary detail" open>
+          <details className="summary detail">
             <summary>
               <h2>In more detail</h2>
             </summary>
@@ -294,29 +294,31 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </details>
         )}
 
-        {/* The article's own first sentences, unless they are already the short version above. */}
-        {it.lead && whole.length >= 2 && (
-          <section aria-label="How the story begins" className="summary">
-            <div className="summary-head">
-              <h2>How the story begins</h2>
-            </div>
-            <p><Decoded text={it.lead} /></p>
-          </section>
-        )}
-
-        {it.entities && it.entities.length > 0 && (
-          <section aria-label="Who and what is involved" className="summary">
-            <div className="summary-head">
-              <h2>Who and what is involved</h2>
-            </div>
-            <p className="entity-chips">
-              {it.entities.map((name) => (
-                <span key={name} className="chip">
-                  {name}
-                </span>
-              ))}
-            </p>
-          </section>
+        {/* Secondary reading, closed until asked for, so the page has one path: headline, why it matters, the short version. */}
+        {((it.lead && whole.length >= 2) || (it.entities && it.entities.length > 0)) && (
+          <details className="summary detail">
+            <summary>
+              <h2>More on this story</h2>
+            </summary>
+            {it.lead && whole.length >= 2 && (
+              <>
+                <h3 className="sub-h">How the story begins</h3>
+                <p><Decoded text={it.lead} /></p>
+              </>
+            )}
+            {it.entities && it.entities.length > 0 && (
+              <>
+                <h3 className="sub-h">Who and what is involved</h3>
+                <p className="entity-chips">
+                  {it.entities.map((name) => (
+                    <span key={name} className="chip">
+                      {name}
+                    </span>
+                  ))}
+                </p>
+              </>
+            )}
+          </details>
         )}
 
           {external && (

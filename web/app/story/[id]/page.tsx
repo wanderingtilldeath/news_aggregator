@@ -133,8 +133,13 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           <div className="media story-hero">
             <SiteTile source={it.source} />
             {image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
+              <>
+                {/* The same picture, blurred, fills any bars a tall picture leaves beside it (see Media). */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="bd" src={image} alt="" aria-hidden="true" referrerPolicy="no-referrer" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
+              </>
             )}
           </div>
           {hasExtra && (

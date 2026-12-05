@@ -1,6 +1,6 @@
 // Run with: npm test (plain Node, no framework).
 import assert from "node:assert/strict";
-import { oneEach, sameStory } from "./stories.ts";
+import { oneEach, related, sameStory } from "./stories.ts";
 
 const it = (id: string, story: string | undefined, importance: number | undefined, hour: number) => ({ id, story, importance, time: `2026-11-22T${String(hour).padStart(2, "0")}:00:00Z` });
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id).join(",");
@@ -25,5 +25,17 @@ assert.deepEqual(oneEach([]), []);
 assert.equal(sameStory(it("a", "g1", 1, 1), it("b", "g1", 1, 1)), true);
 assert.equal(sameStory(it("a", undefined, 1, 1), it("b", undefined, 1, 1)), false);
 assert.equal(sameStory(it("a", "g1", 1, 1), it("b", "g2", 1, 1)), false);
+
+// related: shared tags and headline words beat importance; non-news titles never show; a bare section still fills.
+const r = (id: string, title: string, tags: string[], importance: number) => ({ id, title, tags, story: undefined, importance, time: "2026-11-22T09:00:00Z" });
+const me = r("me", "Democrats secure largest House majority in 40 years", ["gs2-polity-governance", "us-politics", "house"], 4);
+const pool = [
+  r("hasan", "Nidal Hasan execution to proceed", ["gs3-security"], 5),
+  r("fic", "New International Fiction Reviews: Zachary Mason's 'Fabrications'", ["us-politics"], 5),
+  r("recount", "Minnesota recount gives Democrats House seat", ["us-politics", "house"], 3),
+  r("self", "same", [], 5),
+];
+assert.equal(ids(related(me, [...pool, me], 2)), "recount,hasan");
+assert.equal(ids(related(r("x", "Unrelated", [], 1), [r("a", "A story", [], 2), r("b", "B story", [], 4)], 1)), "b");
 
 console.log("stories: ok");

@@ -280,3 +280,27 @@ export async function getSources(days: string, q: string) {
 }
 
 export const imageSrc = (it: Item) => safeURL(it.image, API_BASE + "/");
+
+// Whether a story's picture can really be served. The API names an image for any page that had one, but the proxy
+// refuses some of them ("not a supported image", a blocked site), and the card then shows only the site tile. The
+// main story must have a picture, so the front page asks before choosing it. A definite refusal is false; a timeout
+// or network error gives the picture the benefit of the doubt (a Render cold start must not hide good pictures).
+async function imageWorks(src: string): Promise<boolean> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
+  try {
+    const res = await fetch(src, { signal: AbortSignal.timeout(10_000) });
+    void res.body?.cancel();
+    return res.ok && (res.headers.get("content-type") ?? "").startsWith("image/");
+  } catch {
+    return true;
+  }
+}
+
+// firstWithImage returns the first story (in the order given) whose picture loads, looking at the first few that
+// name one, or undefined when none does.
+export async function firstWithImage<T extends Item>(items: T[], tries = 6): Promise<T | undefined> {
+  const named = items.filter((i) => imageSrc(i)).slice(0, tries);
+  const ok = await Promise.all(named.map((i) => imageWorks(imageSrc(i)!)));
+  return named.find((_, n) => ok[n]);
+}

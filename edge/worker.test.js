@@ -178,6 +178,7 @@ test('the 06:15 IST cron asks GitHub to run the crawl workflow, and never throws
   assert.equal(seen[0].url, 'https://api.github.com/repos/o/r/actions/workflows/crawl.yml/dispatches');
   assert.equal(seen[0].init.method, 'POST');
   assert.equal(seen[0].init.headers.Authorization, 'Bearer tok');
+  assert.deepEqual(JSON.parse(seen[0].init.body), { ref: 'main', inputs: { send_mail: 'true' } });
 
   seen.length = 0;
   const bare = ctxOf();

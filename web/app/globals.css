@@ -442,66 +442,52 @@ main.content { max-width: var(--wide); margin: 0 auto; padding: var(--s4) var(--
 .summary h2 { font: 800 var(--t-md)/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
 .summary ul { padding-left: 1.2em; font-size: calc(var(--t-lg) * var(--read-scale, 1)); line-height: 1.6; }
 .summary li { margin: var(--s2) 0; text-wrap: pretty; }
+.sub-h { margin: var(--s4) 0 var(--s2); font: 650 var(--t-xs)/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .summary p { font-size: calc(var(--t-lg) * var(--read-scale, 1)); line-height: 1.65; }
 .summary .tags { margin-top: var(--s4); }
 .read-on { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--line); }
 .btn.big { min-height: 52px; padding: 0 var(--s6); font-size: var(--t-lg); }
 .read-on p { margin-top: var(--s3); color: var(--muted); font-size: var(--t-sm); max-width: 56ch; }
 .story-more { margin-top: var(--s7); }
-/* A story page opens like the front page's lead story: the picture on the left, the facts on the right (headline,
-   who and when, why it matters, the key figures, the buttons). The reading sits below in a narrower column, and
-   the long summary is folded away until asked for, so the page is not a stack of boxes. */
-.story { max-width: none; }
-/* Two columns that flow on their own: the picture and then the background on the left, the facts and then the reading
-   on the right. Neither waits for the other, so there are no gaps and the text is as wide as the column beside the picture. */
-.story-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); align-items: start; margin-top: var(--s3); }
-.story-left, .story-right { min-width: 0; }
-.story-left .story-hero, .story-left .story-hero:has(img.img) { margin-top: 0; aspect-ratio: 4 / 3; min-height: 0; height: auto; }
-.story-left .story-hero img.img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: center 30%; }
+/* A story page is one column read from top to bottom: headline, why it matters, the buttons, the picture, the short
+   version, the detail, then the background and the related lists. Nothing is folded or hidden, and the column is a
+   reading width, not the front page's, so lines stay short. */
+.story { max-width: 760px; margin: 0 auto; }
+.story-layout { display: flex; flex-direction: column; gap: var(--s5); margin-top: var(--s3); padding-top: var(--s5); border-top: 4px solid var(--ink); }
+:root[data-theme="dark"] .story-layout { border-top: 3px solid var(--accent); }
+.story-layout > * { min-width: 0; }
 .story-intro { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .story-intro h1 { margin: 0; font-size: clamp(1.75rem, 3vw, 2.5rem); }
 .story-intro .byline, .story-intro .callout, .story-intro .glance { margin: 0; }
 .story-intro .callout { padding: var(--s3) var(--s4); }
 .story-intro .callout p { font-size: var(--t-lg); }
 .story-actions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
-.story-main { margin-top: var(--s5); }
+/* The picture keeps its own shape, as on the front page (the rule for .story-hero:has(img.img) further down): never cropped.
+   The 16:9 box is only for the site tile that stands in when a story has no picture. */
+.story-layout > .story-hero { margin-top: 0; }
 .story-main > .story-tools { margin: 0 0 var(--s3); }
 .story-main > .summary:first-of-type { margin-top: 0; }
-/* In the narrow column a headline takes the full line and its source sits under it, in one tight row. */
-.story-left .also li { flex-direction: column; align-items: flex-start; gap: var(--s1); }
-.story-left .also li a, .story-left .also li b { flex: none; font-size: var(--t-md); }
-.story-left .extras { display: block; margin: 0; }
-.story-left .extras dd { margin: 0; }
-.story-left .extras > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s3) 0; }
-/* The lists under the picture: concepts, coverage, more from the section. Each item is a unit that can be hidden,
-   and the first holds its list's heading. */
-.story-left .fill > li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
-.story-left .fill > li > h2 { align-self: stretch; margin: 0 0 var(--s3); padding-top: var(--s3); border-top: 4px solid var(--ink); font: 800 var(--t-md)/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
-.story-left .fill > li > b { display: block; font-weight: 650; }
-.story-left .fill > li > b a:hover { color: var(--accent); }
-.story-left .fill > li > p { margin: var(--s1) 0 0; color: var(--ink-2); }
-.story-left .fill.also > li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
-.story-left [hidden] { display: none !important; }
-@media (min-width: 901px) {
-  .story-left { align-self: stretch; contain: size; overflow: hidden; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; column-gap: 4rem; }
-  .story-left > :not(.flat), .story-left .flat > * { flex: none; width: 100%; }
-  .story-left > :not(.story-hero):not(.flat), .story-left .flat > * { margin-top: var(--s4); }
-}
+.story-more-info { display: flex; flex-direction: column; gap: var(--s5); }
+.story-more-info .extras { display: block; margin: 0; }
+.story-more-info .extras dd { margin: 0; }
+.story-more-info .extras > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s3) 0; }
+/* A headline takes the full line with its source under it; the list rule's flex-basis would be a height in this column. */
+.story-more-info .also li a, .story-more-info .also li b { flex: none; font-size: var(--t-md); }
+.story-more-info .fill { list-style: none; margin: 0; padding: 0; }
+.story-more-info .fill > li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.story-more-info .fill > li > h2 { margin: 0 0 var(--s3); padding-top: var(--s3); border-top: 4px solid var(--ink); font: 800 var(--t-md)/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.story-more-info .fill > li > b { display: block; font-weight: 650; }
+.story-more-info .fill > li > b a:hover { color: var(--accent); }
+.story-more-info .fill > li > p { margin: var(--s1) 0 0; color: var(--ink-2); }
+.story-more-info .fill.also > li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
 details.summary > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding-top: var(--s3); border-top: 4px solid var(--ink); cursor: pointer; list-style: none; }
 details.summary > summary::-webkit-details-marker { display: none; }
 details.summary > summary h2 { margin: 0; }
 details.summary > summary::after { content: "+"; font: 400 var(--t-2xl)/1 var(--sans); color: var(--accent); }
 details.summary[open] > summary::after { content: "\2212"; }
 details.summary > summary + p { margin-top: var(--s3); }
-.story-main .read-on { margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); font-size: var(--t-sm); color: var(--muted); }
-.story-main .read-on a { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 900px) {
-  .story-layout { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
-  .story-left { display: contents; }
-  .story-left .story-hero { order: 0; aspect-ratio: 16 / 9; }
-  .story-right { order: 1; }
-  .story-left > :not(.story-hero):not(.flat), .story-left .flat > * { order: 2; }
-}
+.story .read-on { margin-top: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--line); font-size: var(--t-sm); color: var(--muted); }
+.story .read-on a { text-decoration: underline; text-underline-offset: 3px; }
 @media print { details.summary:not([open]) > :not(summary) { display: block; } }
 
 /* ---------- source type, and the other outlets of a story ---------- */

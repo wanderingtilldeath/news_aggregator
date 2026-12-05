@@ -12,7 +12,6 @@ import ReadProgress from "@/components/read-progress";
 import ReadingControls from "@/components/reading-controls";
 import SaveNote from "@/components/save-note";
 import Banner from "@/components/hero";
-import FitColumns from "@/components/fit-columns";
 import Share from "@/components/share";
 import { getConcepts, getDigest, getStory, imageSrc, safeURL, type Item } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
@@ -124,80 +123,6 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
         </nav>
 
         <div className="story-layout">
-        {/* The left column takes the height of the right one and shows as much of this list as fits, in order (see
-            FitColumns): the picture, then the background, then concepts, coverage and more from the section. A
-            heading sits inside the first item of its list, so a cut never leaves a heading alone. */}
-        <div className="story-left">
-          {/* The picture sits over the site's tile, like on the cards: no image, or one that fails to
-              load, leaves the tile instead of an empty space. */}
-          <div className="media story-hero">
-            <SiteTile source={it.source} />
-            {image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
-            )}
-          </div>
-          {hasExtra && (
-            <dl className="extras flat" aria-label="Background and what to watch">
-              {extra?.context && (
-                <div>
-                  <dt>Background</dt>
-                  <dd><Decoded text={extra.context} /></dd>
-                </div>
-              )}
-              {extra?.impact && (
-                <div>
-                  <dt>Who it affects</dt>
-                  <dd><Decoded text={extra.impact} /></dd>
-                </div>
-              )}
-              {extra?.next?.text && (
-                <div>
-                  <dt>What to watch</dt>
-                  <dd>
-                    {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} <Decoded text={extra.next.text} />
-                  </dd>
-                </div>
-              )}
-            </dl>
-          )}
-          {concepts.length > 0 && (
-            <ul className="flat fill" aria-label="Concepts in this story">
-              {concepts.slice(0, 4).map((c, i) => (
-                <li key={c.term}>
-                  {i === 0 && <h2>Concepts in this story</h2>}
-                  <b><Link href={`/concepts#${conceptId(c.term)}`}>{c.term}</Link></b>
-                  <p>{c.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {it.also && it.also.length > 0 && (
-            <ul className="flat also fill" aria-label={thread ? "The story so far" : "Also covered by"}>
-              {(thread ?? it.also).slice(0, 6).map((o, i) => (
-                <li key={o.id} className={o.id === it.id ? "here" : undefined}>
-                  {i === 0 && <h2>{thread ? "The story so far" : "Also covered by"}</h2>}
-                  {thread && <time dateTime={o.time}>{shortDay(o.time)}</time>}
-                  {o.id === it.id ? <b aria-current="true">{cleanTitle(o.title)}</b> : <Link href={`/story/${encodeURIComponent(o.id)}`}>{cleanTitle(o.title)}</Link>}
-                  <span>{o.id === it.id ? "you are here" : hostName(o.source)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {alike.length > 0 && (
-            <ul className="flat also fill" aria-label={`More in ${catName(category)}`}>
-              {alike.map((r, i) => (
-                <li key={r.id}>
-                  {i === 0 && <h2>More in {catName(category)}</h2>}
-                  <Link href={storyHref(r)}>{cleanTitle(r.title || r.url)}</Link>
-                  <span>{hostName(r.source)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="story-right">
           <div className="story-intro">
         <h1>{title}</h1>
         <div className="byline">
@@ -243,6 +168,20 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
               <BookmarkButton id={it.id} title={title} source={it.source} time={it.time} />
               <Share path={`/story/${it.id}`} title={title} compact />
             </div>
+          </div>
+          {/* The picture sits over the site's tile, like on the cards: no image, or one that fails to
+              load, leaves the tile instead of an empty space. */}
+          <div className="media story-hero">
+            <SiteTile source={it.source} />
+            {image && (
+              <>
+                {/* The same picture, blurred, fills any bars a tall picture leaves beside it (see Media). */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="bd" src={image} alt="" aria-hidden="true" referrerPolicy="no-referrer" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="img" src={image} alt="" referrerPolicy="no-referrer" />
+              </>
+            )}
           </div>
           <div className="story-main">
           <div className="story-tools">
@@ -314,15 +253,74 @@ async function Story({ params }: { params: Promise<{ id: string }> }) {
           </section>
         )}
 
+          </div>
+          <div className="story-more-info">
+          {hasExtra && (
+            <dl className="extras flat" aria-label="Background and what to watch">
+              {extra?.context && (
+                <div>
+                  <dt>Background</dt>
+                  <dd><Decoded text={extra.context} /></dd>
+                </div>
+              )}
+              {extra?.impact && (
+                <div>
+                  <dt>Who it affects</dt>
+                  <dd><Decoded text={extra.impact} /></dd>
+                </div>
+              )}
+              {extra?.next?.text && (
+                <div>
+                  <dt>What to watch</dt>
+                  <dd>
+                    {extra.next.date && <b className="when">{shortDay(extra.next.date)}</b>} <Decoded text={extra.next.text} />
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {concepts.length > 0 && (
+            <ul className="flat fill" aria-label="Concepts in this story">
+              {concepts.slice(0, 4).map((c, i) => (
+                <li key={c.term}>
+                  {i === 0 && <h2>Concepts in this story</h2>}
+                  <b><Link href={`/concepts#${conceptId(c.term)}`}>{c.term}</Link></b>
+                  <p>{c.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {it.also && it.also.length > 0 && (
+            <ul className="flat also fill" aria-label={thread ? "The story so far" : "Also covered by"}>
+              {(thread ?? it.also).slice(0, 6).map((o, i) => (
+                <li key={o.id} className={o.id === it.id ? "here" : undefined}>
+                  {i === 0 && <h2>{thread ? "The story so far" : "Also covered by"}</h2>}
+                  {thread && <time dateTime={o.time}>{shortDay(o.time)}</time>}
+                  {o.id === it.id ? <b aria-current="true">{cleanTitle(o.title)}</b> : <Link href={`/story/${encodeURIComponent(o.id)}`}>{cleanTitle(o.title)}</Link>}
+                  <span>{o.id === it.id ? "you are here" : hostName(o.source)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {alike.length > 0 && (
+            <ul className="flat also fill" aria-label={`More in ${catName(category)}`}>
+              {alike.map((r, i) => (
+                <li key={r.id}>
+                  {i === 0 && <h2>More in {catName(category)}</h2>}
+                  <Link href={storyHref(r)}>{cleanTitle(r.title || r.url)}</Link>
+                  <span>{hostName(r.source)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          </div>
+
           {external && (
             <p className="read-on">
               Postpaper writes a short summary of each story and links to <a href={external} target="_blank" rel="noopener noreferrer">{publisher}</a>, the publisher. We are not the publisher.
             </p>
           )}
-          </div>
         </div>
-        </div>
-        <FitColumns selector=".story-left" below={900} />
       </article>
 
       <Banner />

@@ -63,7 +63,7 @@ async function dispatchCrawl(env) {
         'User-Agent': 'news-digest-edge',
         'X-GitHub-Api-Version': '2022-11-28',
       },
-      body: JSON.stringify({ ref: 'main' }),
+      body: JSON.stringify({ ref: 'main', inputs: { send_mail: 'true' } }),
       signal: AbortSignal.timeout(30_000),
     });
     if (res.status !== 204) console.error('crawl dispatch failed', res.status);

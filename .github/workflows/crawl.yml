@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "30 0,6,12,18 * * *" # 06:00, 11:30, 17:30, 23:30 IST
   workflow_dispatch:
+    inputs:
+      send_mail:
+        description: "Also send the daily mail and the channel posts (the 06:15 IST Worker dispatch sets this)"
+        type: boolean
+        default: false
 
 concurrency:
   group: crawl
@@ -156,15 +161,15 @@ jobs:
         run: |
           echo "Skipping the snapshot. Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to publish it."
 
-      # Mails the day's edition once per day and posts it to the Telegram channels:
-      # later runs of the day find every subscriber and channel already recorded and
-      # send nothing. It runs only when the repository variable MAIL_PROVIDER is
+      # Mails the day's edition once per day and posts it to the Telegram channels, only on a run started with send_mail
+      # (the 06:15 IST Worker dispatch, or the box ticked by hand); schedule runs and plain manual runs only crawl. Even then, a second send
+      # the same day finds every subscriber and channel already recorded and sends nothing. It also runs only when the repository variable MAIL_PROVIDER is
       # "brevo" or a Telegram channel variable is set, because the log provider prints
       # each message, unsubscribe token included, into this (public) log. It runs after the
       # deploy, so a failure here turns the run red (and GitHub sends the failure mail) but
       # never blocks the deploy above.
       - name: Email the daily digest
-        if: ${{ vars.MAIL_PROVIDER == 'brevo' || vars.TELEGRAM_CHAT_UPSC != '' || vars.TELEGRAM_CHAT_ENGINEERING != '' || vars.TEAM_POSTS == 'true' }}
+        if: ${{ inputs.send_mail && (vars.MAIL_PROVIDER == 'brevo' || vars.TELEGRAM_CHAT_UPSC != '' || vars.TELEGRAM_CHAT_ENGINEERING != '' || vars.TEAM_POSTS == 'true') }}
         env:
           MAIL_PROVIDER: ${{ vars.MAIL_PROVIDER }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

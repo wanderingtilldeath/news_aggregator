@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Loading from "@/components/loading";
 import { connection } from "next/server";
 import PrintButton from "@/components/print-button";
-import { getDigest, getIntro, imageSrc, type Item } from "@/lib/api";
+import { firstWithImage, getDigest, getIntro, imageSrc, type Item } from "@/lib/api";
 import { SITE_URL } from "@/lib/site";
 import { TRACKS, TRACK_IDS, catName, cleanTitle, hostName, score } from "@/lib/view";
 
@@ -46,7 +46,7 @@ async function Paper() {
   if (!body?.items.length) return <p className="empty">Today&rsquo;s edition is not ready yet.</p>;
 
   const ranked = [...body.items].sort((a, b) => score(b.importance) - score(a.importance) || Date.parse(b.time) - Date.parse(a.time));
-  const lead = ranked.find((i) => i.image) ?? ranked[0];
+  const lead = (await firstWithImage(ranked)) ?? ranked[0];
   const rest = ranked.filter((i) => i !== lead).slice(0, 27);
   const picture = imageSrc(lead);
   const leadText = (lead.summary ?? []).filter((b) => b && !/(…|\.\.\.)$/.test(b)).slice(0, 3);

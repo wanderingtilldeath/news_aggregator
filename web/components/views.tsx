@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getDigest, type Item, type SourceCount } from "@/lib/api";
+import { firstWithImage, getDigest, type Item, type SourceCount } from "@/lib/api";
 import SectionFront, { SECTION_FRONT } from "./section-front";
 import { PAGE_SIZE, TRACKS, catName, cleanTitle, categoriesPresent, hostName, hrefFor, pageList, score, type View } from "@/lib/view";
 import { Byline, Card, MainStory, RankItem, Row, TextStory, ThumbRow, storyHref } from "./article";
@@ -83,7 +83,8 @@ export async function HomeView({ view, sources, now }: { view: View; sources: So
   if (!pool.length) return <Empty text="No articles yet for this period." />;
 
   const ranked = [...pool].sort((a, b) => score(b.importance) - score(a.importance) || Date.parse(b.time) - Date.parse(a.time));
-  const main = ranked.find((i) => i.image) ?? ranked[0];
+  // The main story always has a picture that loads: the best-ranked one that does, else the best-ranked story.
+  const main = (await firstWithImage(ranked)) ?? ranked[0];
   const rest = ranked.filter((i) => i !== main);
   // The main column (the lead story and three thumbnail rows) sets the height of the front page. The two side
   // columns are cut to that height by CSS, a whole story at a time (see .front), so they are given more

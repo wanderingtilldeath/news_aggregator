@@ -375,3 +375,16 @@ func TestEnrichPassSendsTheStoredGist(t *testing.T) {
 		t.Fatalf("basicInput bullets = %v", a.Bullets)
 	}
 }
+
+func TestRestatesDropsABackgroundThatRepeatsTheSummary(t *testing.T) {
+	a := EnrichArticle{Title: "Democrats win largest House majority", Bullets: []string{"Jake Johnson won a recount by 320 votes, pushing the Democratic House majority to 260 seats."}}
+	if !restates("Minnesota candidate Jake Johnson won a recount victory by 320 votes, pushing the House majority to 260 seats.", a) {
+		t.Fatal("a background that repeats the news must be dropped")
+	}
+	if restates("Republicans held the chamber since 2022 with a narrow margin after the midterm elections.", a) {
+		t.Fatal("real history must be kept")
+	}
+	if restates("Too short.", a) || restates("Anything at all here today.", EnrichArticle{}) {
+		t.Fatal("a short line, or no summary to compare, must be kept")
+	}
+}

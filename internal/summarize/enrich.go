@@ -58,12 +58,12 @@ const (
 const basicPrompt = `You help the readers of a daily news edition. Today is %s.
 Each article comes as its title, a short summary and the opening of its text.
 For each article reply with an object {"id": <the article's number>, "why": string, "tags": [strings], "importance": integer, "entities": [strings], "context": string, "impact": string, "next": {"text": string, "date": string}}:
-- why: one sentence of at most 25 words saying why this story matters to the reader.
-- context: one sentence of at most 25 words on what led to this story, using only what the article says. Empty when it says nothing of the background.
+- why: one sentence of at most 25 words on the stake or consequence for the reader. Do not repeat the headline or the summary.
+- context: one sentence of at most 25 words of history from BEFORE this story: an earlier event, decision, vote or trend that explains it, using only what the article says. Never restate the event itself, and never repeat a name or figure the summary already gives as the news. Use an empty string when the article gives no earlier history: empty is better than a repeat.
 - impact: at most 15 words naming who this affects (for example "Home-loan borrowers" or "Students preparing for NEET"). Empty when no group is named.
 - next: the next thing worth watching that the article names (a vote, a deadline, a meeting, a launch, a ruling), "text" at most 15 words and "date" as YYYY-MM-DD only when the article gives the day (or a day you can work out from today's date). Empty strings when it names nothing.
 - tags: 1 to 3 short lowercase topic tags in English, using hyphens instead of spaces.
-- entities: up to 4 people, organisations, places, laws or schemes the story is mainly about, each written the usual way ("Sheikh Hasina", "RBI", "Article 370") and at most 4 words. Leave out generic words like "government" or "police".
+- entities: up to 4 people, organisations, places, laws or schemes the story is mainly about, most important first, each written the usual way ("Sheikh Hasina", "RBI", "Article 370") with the full name of a person and at most 4 words. Leave out generic words like "government" or "police".
 - importance: 1 to 5. 5 is major national or global news that every well-informed reader must know; 1 is minor or niche.
 When an article's category is india, world or upsc, make the first tag the most relevant UPSC syllabus area, one of: gs1-history-society, gs2-polity-governance, gs2-international-relations, gs3-economy, gs3-environment, gs3-science-tech, gs3-security, gs4-ethics, essay. For other categories the tags name the technology topic, for example kubernetes, databases or ai-models.
 Write why in the article's own language. Reply with a JSON array of these objects, one per article, in the same order.
@@ -167,7 +167,51 @@ func (g *Gemini) EnrichBatch(ctx context.Context, arts []EnrichArticle) ([]*stor
 		return nil, err
 	}
 
-	return parseEnrichment(text, len(arts), now())
+	out, err := parseEnrichment(text, len(arts), now())
+	for i, e := range out {
+		if e != nil && e.Extra != nil && restates(e.Extra.Context, arts[i]) {
+			e.Extra.Context = ""
+			if e.Extra.Empty() {
+				e.Extra = nil
+			}
+		}
+	}
+
+	return out, err
+}
+
+// restates reports whether a background line only repeats the article's own title and summary: most of its
+// content words are already there. The model sometimes fills "context" with the news itself; an empty background
+// reads better than a repeat.
+func restates(context string, a EnrichArticle) bool {
+	have := map[string]bool{}
+	for _, w := range contentWords(a.Title + " " + strings.Join(a.Bullets, " ")) {
+		have[w] = true
+	}
+	words := contentWords(context)
+	if len(words) < 4 || len(have) == 0 {
+		return false
+	}
+	n := 0
+	for _, w := range words {
+		if have[w] {
+			n++
+		}
+	}
+
+	return n*10 >= len(words)*7
+}
+
+// contentWords are the lowercase words of s that carry meaning: four letters or more.
+func contentWords(s string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if utf8.RuneCountInString(w) >= 4 {
+			out = append(out, w)
+		}
+	}
+
+	return out
 }
 
 // DetailBatch is stage 2: the long summary and, for UPSC stories, the exam lens.

@@ -186,3 +186,18 @@ test('the 06:15 IST cron asks GitHub to run the crawl workflow, and never throws
   await Promise.all(bare.jobs);
   assert.equal(seen.length, 0, 'without the token nothing is called');
 });
+
+test('/img misses and the 30 day digest go through the origin cache, other paths stay uncached', async (t) => {
+  const seen = [];
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async (req, init) => { seen.push({ url: String(req.url ?? req), cf: init?.cf }); return new Response('o'); };
+  const env = { ASSETS: assetsWith({}), ORIGIN: 'https://origin.test' };
+  await worker.fetch(new Request('https://edge.test/img/abc'), env, ctxOf());
+  await worker.fetch(new Request('https://edge.test/digest?days=30'), env, ctxOf());
+  await worker.fetch(new Request('https://edge.test/dashboard.html'), env, ctxOf());
+  assert.equal(seen[0].cf.cacheEverything, true);
+  assert.equal(seen[0].cf.cacheTtlByStatus['200-299'], 24 * 3600);
+  assert.equal(seen[1].cf.cacheTtlByStatus['200-299'], 3600);
+  assert.equal(seen[2].cf, undefined);
+});

@@ -30,6 +30,7 @@ const MAX_SIZE = 200;
 // the intro once a day.
 const STORY_TTL = 6 * 3600;
 const DAILY_TTL = 3600;
+const IMG_TTL = 24 * 3600;
 const STORY_ID = /^[A-Za-z0-9_-]{1,128}$/;
 // The editions, in step with internal/track and the snapshot script; any other name goes to the
 // origin, which answers 400.
@@ -126,6 +127,13 @@ export default {
 
     if (request.method === 'GET' && (url.pathname === '/quiz' || url.pathname === '/intro')) {
       return (await dailyFromAssets(url, env)) || cachedFromOrigin(url, request, env, DAILY_TTL);
+    }
+
+    // Pictures (keyed by article id) and the 30 day / search digest are the bulk of Render's free bandwidth;
+    // let Cloudflare answer repeats.
+    if (request.method === 'GET' && url.pathname.startsWith('/img/')) return cachedFromOrigin(url, request, env, IMG_TTL);
+    if (request.method === 'GET' && (url.pathname === '/digest' || url.pathname === '/digest/sources')) {
+      return cachedFromOrigin(url, request, env, DAILY_TTL);
     }
 
     return fetch(new Request(new URL(url.pathname + url.search, env.ORIGIN), request));
@@ -299,7 +307,8 @@ async function dailyFromAssets(url, env) {
 // seconds, so a page read twice does not wake Render twice.
 function cachedFromOrigin(url, request, env, ttl) {
   return fetch(new Request(new URL(url.pathname + url.search, env.ORIGIN), request), {
-    cf: { cacheTtl: ttl, cacheEverything: true },
+    // Only successes are kept: a 404 or 5xx from a sleeping origin must not stick.
+    cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': 0 }, cacheEverything: true },
   });
 }
 

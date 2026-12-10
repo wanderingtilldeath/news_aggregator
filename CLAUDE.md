@@ -60,3 +60,16 @@ Core pieces (all under `internal/`):
 - `/onboard [focus area]` (`.claude/commands/onboard.md`): read-only tour of the codebase (stack, schema, traced request path, scaling and resilience, interview prep). Creates `FEATURES.md` if it is missing.
 - `/ledger-update [feature | git range]` (`.claude/commands/ledger-update.md`): syncs `FEATURES.md` with the working-tree or recent-commit changes. Marks entries Modified or Deprecated, never deletes them, and does not commit.
 - `FEATURES.md` is the per-subsystem ledger (key files, schema dependencies, trade-offs). After a change to behaviour, schema, config, limits or deploy, run `/ledger-update` before committing.
+
+## Commit messages
+
+Every commit gets a title and a description, written so a reader of `git log` or the GitHub history understands the change without opening the diff.
+
+- **Title** (first line): `Area: what changed`, imperative, at most 72 characters, no trailing period. Area is the part of the product or code (`Streak`, `Story page`, `Crawler`, `API`, `Worker`). Example: `Streak: slide in from the right and back out to the right`.
+- **Blank line**, then the **description**, wrapped at about 72 characters:
+  - Why: the problem or request behind the change, in one or two sentences.
+  - What: the changes, as short bullets naming the files or pieces touched.
+  - Checked: how it was verified (tests run, page checked in a browser and at what width), and anything not checked.
+- No `Co-Authored-By` or other attribution trailer.
+- Commit only the files of the change; leave unrelated work in the tree uncommitted.
+- Commit on the current branch, and push only when asked. Pushes go to that branch's upstream; never force-push without asking.

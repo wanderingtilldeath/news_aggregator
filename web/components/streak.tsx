@@ -1,34 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { readLocal } from "@/lib/local";
 import { STREAK_KEY, streakCount, touchStreak } from "@/lib/streak";
 
 const SHOWN = "pp-streak-shown";
-const MS = 2500;
+const MS = 3000;
 
-// Counts the visit and flashes the days-in-a-row count for a couple of seconds when the site is opened (once per
-// browser session, not on every page). It goes in the masthead's date block: on wide screens it sits in the empty
-// space beside the date, on narrower ones it is a small tab on the top rule (globals.css), so it never covers text.
+// Counts the visit and, when the site is opened (once per browser session, not on every page), slides a small streak
+// card into the bottom-right corner, just above where "Back to top" appears, for a few seconds.
 export default function Streak() {
-  const [shown, setShown] = useState<{ count: number; bar: Element } | null>(null);
+  const [count, setCount] = useState(0);
 
   useEffect(() => {
     touchStreak();
     try {
       if (sessionStorage.getItem(SHOWN)) return;
     } catch {}
-    const bar = document.querySelector(".today");
-    if (!bar) return;
-    // The session flag is set when the pill shows, not here, so a repeated effect run (React strict mode) does not suppress it.
+    // The session flag is set when the card shows, not here, so a repeated effect run (React strict mode) does not suppress it.
     let hide: ReturnType<typeof setTimeout>;
     const show = setTimeout(() => {
       try {
         sessionStorage.setItem(SHOWN, "1");
       } catch {}
-      setShown({ count: streakCount(readLocal(STREAK_KEY)), bar });
-      hide = setTimeout(() => setShown(null), MS);
+      setCount(streakCount(readLocal(STREAK_KEY)));
+      hide = setTimeout(() => setCount(0), MS);
     }, 0);
     return () => {
       clearTimeout(show);
@@ -36,11 +32,17 @@ export default function Streak() {
     };
   }, []);
 
-  if (!shown) return null;
-  return createPortal(
-    <div className="streak-pop" role="status">
-      🔥 {shown.count}-day streak
-    </div>,
-    shown.bar,
+  if (!count) return null;
+  return (
+    <div className="streak-card" role="status" aria-label={`${count}-day reading streak`}>
+      <span className="streak-n" aria-hidden="true">
+        🔥{count}
+      </span>
+      <span className="streak-t" aria-hidden="true">
+        Day
+        <br />
+        streak
+      </span>
+    </div>
   );
 }

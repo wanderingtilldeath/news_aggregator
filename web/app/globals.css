@@ -1170,9 +1170,11 @@ html[data-rwidth="w"] .story { max-width: 960px; }
 .toast a, .toast button { padding: 0; border: 0; background: transparent; color: var(--bg); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
-/* The daily streak tab: sits on the masthead's top rule, in the empty band above it, so it covers no text at any width. */
+/* The daily streak, placed in the masthead's date block. Narrow screens: a tab on the top rule, in the empty band above it
+   (.today is not positioned, so it anchors to .mast-row). From 1200px there is room beside the date, so it sits there. */
 .streak-pop { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px 2px; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--accent); color: var(--accent-ink); font: 800 .625rem/12px var(--sans); letter-spacing: .12em; text-transform: uppercase; pointer-events: none; animation: streak-pop 2.5s ease both; }
-@keyframes streak-pop { from { opacity: 0; transform: translate(-50%, 4px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; } }
+@media (min-width: 1200px) { .streak-pop { position: static; transform: none; padding: 5px 10px 4px; border-radius: var(--r-sm); } }
+@keyframes streak-pop { from, to { opacity: 0; } 10%, 85% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .streak-pop { animation: none; } }
 .read-on .btn { max-width: 100%; white-space: normal; text-align: center; } /* a long site name wraps instead of widening a phone page */
 

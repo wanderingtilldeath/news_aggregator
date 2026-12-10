@@ -9,8 +9,8 @@ const SHOWN = "pp-streak-shown";
 const MS = 2500;
 
 // Counts the visit and flashes the days-in-a-row count for a couple of seconds when the site is opened (once per
-// browser session, not on every page). It is a small tab sitting on the masthead's top rule, in the empty band above
-// it, so it covers no text at any screen width.
+// browser session, not on every page). It goes in the masthead's date block: on wide screens it sits in the empty
+// space beside the date, on narrower ones it is a small tab on the top rule (globals.css), so it never covers text.
 export default function Streak() {
   const [shown, setShown] = useState<{ count: number; bar: Element } | null>(null);
 
@@ -19,7 +19,7 @@ export default function Streak() {
     try {
       if (sessionStorage.getItem(SHOWN)) return;
     } catch {}
-    const bar = document.querySelector(".mast-row");
+    const bar = document.querySelector(".today");
     if (!bar) return;
     // The session flag is set when the pill shows, not here, so a repeated effect run (React strict mode) does not suppress it.
     let hide: ReturnType<typeof setTimeout>;
@@ -39,7 +39,7 @@ export default function Streak() {
   if (!shown) return null;
   return createPortal(
     <div className="streak-pop" role="status">
-      🔥 {shown.count}-day reading streak
+      🔥 {shown.count}-day streak
     </div>,
     shown.bar,
   );

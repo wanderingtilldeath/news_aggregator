@@ -313,7 +313,9 @@ async function cachedFromOrigin(url, request, env, ttl) {
     // Only successes are kept: a 404 or 5xx from a sleeping origin must not stick.
     cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': 0 }, cacheEverything: true },
   });
-  return withCacheControl(res, res.ok ? `public, max-age=300, s-maxage=${ttl}` : 'no-store');
+  // The origin's own Cache-Control stays for browsers (a day for pictures); s-maxage is for the edge.
+  const own = res.headers.get('Cache-Control') || 'public, max-age=300';
+  return withCacheControl(res, res.ok ? `${own}, s-maxage=${ttl}` : 'no-store');
 }
 
 // withCacheControl returns the origin's answer with Cache-Control set to value, or, when value is

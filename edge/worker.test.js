@@ -217,4 +217,8 @@ test('an origin error is never cached, and a proxied answer keeps the Cache-Cont
   globalThis.fetch = async () => new Response('{}', { headers: { 'Cache-Control': 'public, max-age=600' } });
   const kept = await worker.fetch(new Request('https://edge.test/related?id=x'), env, ctxOf());
   assert.equal(kept.headers.get('Cache-Control'), 'public, max-age=600');
+  // A picture keeps the origin's day-long browser max-age; s-maxage is added for the edge.
+  globalThis.fetch = async () => new Response('img', { headers: { 'Cache-Control': 'public, max-age=86400' } });
+  const pic = await worker.fetch(new Request('https://edge.test/img/abc'), env, ctxOf());
+  assert.equal(pic.headers.get('Cache-Control'), `public, max-age=86400, s-maxage=${24 * 3600}`);
 });

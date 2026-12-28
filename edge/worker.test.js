@@ -193,11 +193,28 @@ test('/img misses and the 30 day digest go through the origin cache, other paths
   t.after(() => { globalThis.fetch = real; });
   globalThis.fetch = async (req, init) => { seen.push({ url: String(req.url ?? req), cf: init?.cf }); return new Response('o'); };
   const env = { ASSETS: assetsWith({}), ORIGIN: 'https://origin.test' };
-  await worker.fetch(new Request('https://edge.test/img/abc'), env, ctxOf());
-  await worker.fetch(new Request('https://edge.test/digest?days=30'), env, ctxOf());
-  await worker.fetch(new Request('https://edge.test/dashboard.html'), env, ctxOf());
+  const img = await worker.fetch(new Request('https://edge.test/img/abc'), env, ctxOf());
+  const month = await worker.fetch(new Request('https://edge.test/digest?days=30'), env, ctxOf());
+  const dash = await worker.fetch(new Request('https://edge.test/dashboard.html'), env, ctxOf());
   assert.equal(seen[0].cf.cacheEverything, true);
   assert.equal(seen[0].cf.cacheTtlByStatus['200-299'], 24 * 3600);
   assert.equal(seen[1].cf.cacheTtlByStatus['200-299'], 3600);
   assert.equal(seen[2].cf, undefined);
+  // Workers Cache reads these: the shared TTL for origin successes, no-store for an answer naming none.
+  assert.equal(img.headers.get('Cache-Control'), `public, max-age=300, s-maxage=${24 * 3600}`);
+  assert.equal(month.headers.get('Cache-Control'), 'public, max-age=300, s-maxage=3600');
+  assert.equal(dash.headers.get('Cache-Control'), 'no-store');
+});
+
+test('an origin error is never cached, and a proxied answer keeps the Cache-Control it names', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const env = { ASSETS: assetsWith({}), ORIGIN: 'https://origin.test' };
+  globalThis.fetch = async () => new Response('down', { status: 503, headers: { 'Cache-Control': 'public, max-age=300' } });
+  const down = await worker.fetch(new Request('https://edge.test/img/abc'), env, ctxOf());
+  assert.equal(down.status, 503);
+  assert.equal(down.headers.get('Cache-Control'), 'no-store');
+  globalThis.fetch = async () => new Response('{}', { headers: { 'Cache-Control': 'public, max-age=600' } });
+  const kept = await worker.fetch(new Request('https://edge.test/related?id=x'), env, ctxOf());
+  assert.equal(kept.headers.get('Cache-Control'), 'public, max-age=600');
 });

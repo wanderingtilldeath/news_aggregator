@@ -136,7 +136,8 @@ export default {
       return cachedFromOrigin(url, request, env, DAILY_TTL);
     }
 
-    return fetch(new Request(new URL(url.pathname + url.search, env.ORIGIN), request));
+    // Workers Cache keeps a GET answer that names no Cache-Control for two hours: say no-store, as before it was on.
+    return withCacheControl(await fetch(new Request(new URL(url.pathname + url.search, env.ORIGIN), request)), null);
   },
 };
 
@@ -304,12 +305,24 @@ async function dailyFromAssets(url, env) {
 }
 
 // cachedFromOrigin fetches the path from the origin and lets Cloudflare cache the answer for ttl
-// seconds, so a page read twice does not wake Render twice.
-function cachedFromOrigin(url, request, env, ttl) {
-  return fetch(new Request(new URL(url.pathname + url.search, env.ORIGIN), request), {
+// seconds, so a page read twice does not wake Render twice. On workers.dev the cf options below do
+// nothing (every answer came back cf-cache-status: DYNAMIC); the cache that works is Workers Cache
+// ([cache] in wrangler.toml), which keeps this Worker's own answers for their s-maxage.
+async function cachedFromOrigin(url, request, env, ttl) {
+  const res = await fetch(new Request(new URL(url.pathname + url.search, env.ORIGIN), request), {
     // Only successes are kept: a 404 or 5xx from a sleeping origin must not stick.
     cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': 0 }, cacheEverything: true },
   });
+  return withCacheControl(res, res.ok ? `public, max-age=300, s-maxage=${ttl}` : 'no-store');
+}
+
+// withCacheControl returns the origin's answer with Cache-Control set to value, or, when value is
+// null, to no-store only if the origin named none.
+function withCacheControl(res, value) {
+  if (value === null && res.headers.has('Cache-Control')) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('Cache-Control', value ?? 'no-store');
+  return out;
 }
 
 // A page whose crawl set no category counts as "other", like the SQL does.

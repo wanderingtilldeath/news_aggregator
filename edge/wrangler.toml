@@ -13,12 +13,13 @@ GH_REPO = "wanderingtilldeath/news_aggregator"
 # The bot also needs two secrets, set once with `wrangler secret put`: TELEGRAM_BOT_TOKEN and
 # TELEGRAM_WEBHOOK_SECRET (any long random string, also passed to setWebhook).
 
-# Keep Render awake: it sleeps after 15 min idle. Every 10 min from 05:30 to 00:30 IST (cron is UTC), and not overnight, so
-# the always-on hours stay well inside Render's free 750 a month (about 590 used).
+# Keep Render awake: it sleeps after 15 min idle. Every 10 min from 06:30 to 23:20 IST (cron is UTC), and not overnight, so
+# the always-on hours stay well inside Render's free 750 a month (about 527 used). 06:30 is before the 07:00 mail, whose
+# confirm and unsubscribe links reach Render.
 [triggers]
 # The second cron (06:15 IST) starts the daily crawl through GitHub's API; it must equal CRAWL_CRON in worker.js. It needs the
 # secret GH_DISPATCH_TOKEN (`wrangler secret put GH_DISPATCH_TOKEN`: fine-grained token, this repo only, Actions: read and write).
-crons = ["*/10 0-18 * * *", "45 0 * * *"]
+crons = ["*/10 1-17 * * *", "45 0 * * *"]
 
 # Workers Cache: Cloudflare keeps this Worker's GET answers for their Cache-Control (s-maxage for the origin answers,
 # see cachedFromOrigin). It works on workers.dev, where fetch's cf cache options do not. Each deploy starts cold.

@@ -94,8 +94,9 @@ export const fetchDays = (days: string) => (days === "1" || days === "2" ? "7" :
 // One cached GET. The key is the path plus query string, so each distinct view is cached on its
 // own: fresh for 30 minutes, served stale for up to a day while it refreshes. The data changes
 // only when the crawl runs (a few times a day), and every API call costs the free tiers behind it.
+// Remote, not plain "use cache": that one lives in one serverless instance's memory, so most requests missed it.
 async function getJSON<T>(pathAndQuery: string, nullOn404 = false): Promise<T> {
-  "use cache";
+  "use cache: remote";
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
   // Production hides server error text from the page (React error #441), so say
   // what failed in the logs, where the real cause can be read.
@@ -286,7 +287,7 @@ export const imageSrc = (it: Item) => safeURL(it.image, API_BASE + "/");
 // main story must have a picture, so the front page asks before choosing it. A definite refusal is false; a timeout
 // or network error gives the picture the benefit of the doubt (a Render cold start must not hide good pictures).
 async function imageWorks(src: string): Promise<boolean> {
-  "use cache";
+  "use cache: remote";
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
   try {
     const res = await fetch(src, { signal: AbortSignal.timeout(10_000) });

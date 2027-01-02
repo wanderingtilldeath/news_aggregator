@@ -85,7 +85,7 @@ export async function deleteSubscription(_prev: FormState, form: FormData): Prom
   if (!res) return { ok: false, message: FAILED };
   if (res.status === 200) return { ok: true, message: "Deleted. Your address and choices are gone, and no more email will be sent." };
   if (res.status === 404) return { ok: true, message: "Already deleted, or this link is not valid." };
-  return { ok: false, message: res.error ?? FAILED };
+  return { ok: false, message: res.status < 500 ? (res.error ?? FAILED) : FAILED };
 }
 
 // Admin sign-in. An admin first logs in to their account (ADMIN_USERNAMES lists the accounts that may be admin), then

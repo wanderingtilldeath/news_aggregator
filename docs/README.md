@@ -36,11 +36,12 @@ Runbooks for specific tasks:
 ## Reading path: business analyst or product (about half a day)
 
 1. `USER_GUIDE.md`: every page, the site map, the "I want to…" list and the honest limits. Use it with the live site open.
-2. `PROJECT_GUIDE.md` Part 1: what the product is, plus the glossary.
-3. `ROADMAP.md`: what is built, what is next, open follow-ups.
-4. `MARKETING_PLAN.md`: audience, promise, channels, metrics and kill rules.
-5. `PILOT.md`: the pilot plan and the questions for reader calls.
-6. `PRO_BOT_TAKEDOWN.md` and `DATA_REQUESTS.md`: how Pro payments, takedowns and privacy requests work.
+2. `BUSINESS_RULES.md`: every business rule in one place (content, sources, email, channels, accounts, Pro, retention, limits, KPIs), each with the code that enforces it. Its last section lists where other docs disagree with the code.
+3. `PROJECT_GUIDE.md` Part 1: what the product is, plus the glossary.
+4. `ROADMAP.md`: what is built, what is next, open follow-ups.
+5. `MARKETING_PLAN.md`: audience, promise, channels, metrics and kill rules.
+6. `PILOT.md`: the pilot plan and the questions for reader calls.
+7. `PRO_BOT_TAKEDOWN.md` and `DATA_REQUESTS.md`: how Pro payments, takedowns and privacy requests work.
 
 ## Background and history (not needed to start)
 

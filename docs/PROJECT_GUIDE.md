@@ -202,8 +202,8 @@ The scheduler (`internal/scheduler/scheduler.go`, function `runOnce`) does these
 2. **Crawl, and summarise while crawling.** Workers fetch pages in the background. Every few seconds the scheduler checks progress, and whenever a full batch of new articles is waiting, a pass writes their gists and looks up their images. The first cards appear minutes into the run, not after the last page.
 3. **Final summary pass.** Whatever is left is summarised. If the model provider rate-limited the run, the scheduler waits out the limit (default 70 seconds) and finishes, up to three times.
 4. **Group stories.** Compare headlines over the last 30 days (only stories within 72 hours of each other are compared), with no model, and mark stories several outlets cover.
-5. **Enrich, stage 1** (all recent summarised articles, up to 60): why it matters, tags, importance, entities.
-6. **Enrich, stage 2** (top 5 by importance): long summary, concepts and, for UPSC categories, the exam lens and flashcards.
+5. **Enrich, stage 1** (summarised articles of the last 7 days, up to 100 a run, newest first): why it matters, tags, importance, entities.
+6. **Enrich, stage 2** (the 9 most important stories of the last 48 hours, editorials first): long summary, concepts and, for the india, world and upsc categories, study facts and flashcards.
 7. **Explain concepts**: one model request writes up to 12 new glossary entries.
 8. **Make quizzes**: one per track from the last 24 hours.
 9. **Make intros**: the "Today in 60 seconds" text per track.
@@ -252,7 +252,7 @@ Derived tables outlive pages: `quizzes`, `intros` and `compilations` are stored 
 
 Design choices these forced: crawl in a scheduled job, never on the web box; publish reads as static files; keep Postgres connections few; batch model requests; make every stage resumable.
 
-One known risk: a signup, confirmation or Teams request that arrives while Render is asleep may take about a minute to wake it, but the web app's server actions time out after 10 seconds, so the first request after a quiet period can fail and need a retry.
+One known risk: a signup, confirmation or Teams request that arrives while Render is asleep may take about a minute to wake it. Server actions wait up to 45 seconds (50 for sign-in, 15 for logged-in calls; `web/app/actions.ts`), and a Worker cron keeps Render awake from 06:30 to 23:20 IST, so the risk is mostly overnight: the first request then can still fail and need a retry.
 
 ## 9. Repository layout
 
@@ -923,7 +923,7 @@ Important behaviours in `postgres.go`:
 
 **Enrichment, two stages** (`enrich.go`):
 
-- **Stage 1** (`EnrichPass`): for summarised articles in the last 48 hours (limit 60 per run), in batches of 5: a one-line "why it matters", tags, an importance score and named entities.
+- **Stage 1** (`EnrichPass`): for summarised articles in the last 7 days (`enrichWindow`, limit 100 per run, `enrichLimit`), in batches of 5: a one-line "why it matters", tags, an importance score and named entities.
 - **Stage 2** (`DetailPass`): for only the 5 most important stories per run, in batches of 3: a long summary (about 130 words), up to two concepts, and, for UPSC categories only, the exam lens (relevance scores 0 to 3 for Prelims, Mains, Essay and Ethics, plus both sides, facts and an answer skeleton) and flashcards. Concepts are queued for the explainer.
 
 **Concepts, intro, quiz.**
@@ -957,11 +957,11 @@ All passes share the same shape: a sentinel `ErrRateLimited`, a per-track failur
 |---|---|---|
 | Front page, categories, search | `/digest`, `/digest/sources`, `/search`; `store.Digest` | `web/app/page.tsx`, `components/edition.tsx`, `views.tsx` |
 | Story page | `/story/{id}`: item plus `also`, `exam`, `entities`, `lead` | `web/app/story/[id]/page.tsx` |
-| Exam lens | stage 2 enrichment; `exam` JSON and `rel_*` columns | `components/exam-lens.tsx`, relevance chips on cards |
+| Exam lens (removed) | stage 2 now keeps only `study` facts and cards in `pages.exam`; `rel_*` columns unused | `components/exam-lens.tsx` and the chips are deleted |
 | "Today in 60 seconds" | `IntroPass`, `/intro` | `components/briefing.tsx` |
 | Quiz and replay | `QuizPass`, `/quiz` | `web/app/quiz`, `quiz-player.tsx`, `revise.tsx` |
 | Flashcards | `/cards` from the exam `cards` JSON | `web/app/flashcards`, `components/flashcards.tsx` (Leitner boxes in localStorage) |
-| Notebook | none (browser only) | `web/app/notebook`, `save-note.tsx` |
+| Notebook | browser (`pp-notebook`); Pro accounts also sync to the server (`/pro/notes`) | `web/app/notebook`, `save-note.tsx`, `web/lib/notebook-sync.ts` |
 | E-paper | `/digest`, `/intro` | `web/app/epaper` (print stylesheet) |
 | Concepts | `ConceptPass`, `/concepts` | `web/app/concepts`; story page matches terms in the story text |
 | Who is in the news | stage 1 entities, `graph.Build`, `/entities` | `web/app/graph` (server-drawn SVG), `web/app/entity/[name]` |
@@ -1412,7 +1412,7 @@ export default function Page() {
 
 Pages that only await `searchParams` or `params` (`/quiz`, `/archive/[day]`) are request-time for that reason alone. The front page (`app/page.tsx`) shows a skeleton as its fallback; `components/edition.tsx` awaits `searchParams`, calls `connection()`, then reads the clock. A past deploy failed when a page prerendered a fetch that got a 429. That is why every page that calls the API renders at request time, and why the build must not need the API. The API data is still cached, so a request-time page does not mean a request to the API.
 
-**Errors.** A fetch that throws reaches `app/error.tsx`. Secondary reads (related stories, the funding card, "Today in history") add `.catch(() => null)` so one failure leaves a section empty instead of failing the page. `notFound()` shows `app/not-found.tsx`.
+**Errors.** A fetch that throws reaches `app/error.tsx`. It also catches a stale tab after a deploy: a tab opened before the deploy still holds the old build's server action ids, and the error "Server Action ... was not found" makes it reload once (a `stale-reload` flag in `sessionStorage` stops a loop) and otherwise show "The site was just updated" with a Reload button. Secondary reads (related stories, the funding card, "Today in history") add `.catch(() => null)` so one failure leaves a section empty instead of failing the page. `notFound()` shows `app/not-found.tsx`.
 
 **Bounded URL values.** `parseView` in `lib/view.ts` accepts only known values: `days` of 1, 2, 7 or 30 (default 2); `category` and `source` as plain slugs; `q` cut to 80 characters (`MAX_QUERY`); `page` at most 100 (`MAX_PAGE`); `track` of `upsc` or `engineering`; `mode` of `""`, `1` or `7`. Each distinct query string is a cache entry and, on a miss, a trip to the Worker, Render and Postgres, so anything else is ignored.
 
@@ -1539,7 +1539,7 @@ Every function in `actions.ts` runs on Vercel and calls the Go API with `cache: 
 | `pp-flash-codes` | Google callback | Recovery codes of a new Google account, until `/account` shows them (an hour at most). |
 | `pp-g-state`, `pp-g-verifier`, `pp-g-link` | `/auth/google` | OAuth state and PKCE verifier, path `/auth/google`. |
 
-**What the browser remembers about the account** is not secret. `pp-account` is the username the bar shows; it is what client components read to decide a reader is logged in. `pp-sync` is `"1"` when the notepad syncs (a Pro account). `pp-admin-hint` shows the `/admin` link; `/admin` checks for real. Logging out, logging out everywhere or deleting the account calls `forgetAccount()` (`components/account-forms.tsx`), which clears these and calls `forgetSynced()`.
+**What the browser remembers about the account** is not secret. `pp-account` is the username the bar shows; it is what client components read to decide a reader is logged in. `pp-sync` is `"1"` when the notepad syncs (a Pro account). `pp-admin-hint` shows the `/admin` link; `/admin` checks for real. Logging out, logging out everywhere or deleting the account calls `forgetAccount()` (`components/account-forms.tsx`), which clears these and calls `forgetSynced()`. When the notepad was synced under an account (`pp-pro-synced` is set), it also clears `pp-notebook`, `pp-pro-synced` and `pp-pro-dirty`, so a shared device keeps no account's notes; a free notebook that never synced stays.
 
 **Account sync** (free accounts) keeps bookmarks, flashcard progress, the streak and missed quiz questions in step across devices. The pages only read and write localStorage. `components/sync-account.tsx`, rendered once in the layout, does the syncing for a logged-in reader:
 
@@ -1556,7 +1556,7 @@ Every function in `actions.ts` runs on Vercel and calls the Go API with `cache: 
 
 **Notepad sync** (Pro) is separate, in `lib/notebook-sync.ts`. `components/notebook.tsx` calls `loadAccount()` when the notepad opens:
 
-- Active Pro: `syncNotebook` uploads the local notes (in batches of 400) the first time under this account (`pp-pro-synced`) or after a failed push (`pp-pro-dirty`), then replaces the local list with the server's.
+- Active Pro: `syncNotebook` uploads the local notes (in batches of 400) when `uploadsLocal` says so: notes saved before any account synced in this browser (`pp-pro-synced` empty), or this account's failed pushes (`pp-pro-dirty`). Notes last synced under another account are never uploaded. Then it replaces the local list with the server's.
 - Lapsed Pro: `pullNotebook` merges the server's notes into the local list, the server winning, and uploads nothing.
 - Each edit then goes out at once with `pushSave` (one note) or `pushDelete` (one id, or all when empty). A failed `pushSave` sets `pp-pro-dirty` and the page says the change is saved on this device only. `components/save-note.tsx` on story pages does the same when `pp-sync` is `"1"`.
 
@@ -1827,7 +1827,7 @@ The crawl job builds from the repository's default branch, so a change takes eff
 - No authentication on the API; rely on `READ_ONLY` and a CDN.
 - Rate limits are global per process, so one noisy caller can lock out everyone's signups for a minute.
 - The politeness gate is per process, so run one crawler per database.
-- The first request after Render sleeps can exceed the 10 second server-action timeout.
+- Render sleeps overnight (23:20 to 06:30 IST, outside the Worker's keep-awake cron); the first request then can be slow or exceed a server action's timeout (45 s for public forms, 15 s for logged-in calls).
 - Story grouping is by headline similarity: it misses the same event worded differently and can join two similar events.
 - The extractive summary fallback is plain; quality depends on the Gemini key and quota.
 - `TestSIGTERMReleasesLeasesAndExitsCleanly` fails on a clean checkout.

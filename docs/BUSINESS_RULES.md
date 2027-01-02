@@ -20,8 +20,8 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 |---|---|
 | A page is an article when it has its **own published date**: a date `<meta>` tag, a dated schema.org Article, or a date in the URL. A bare `<time>` tag or `og:type=article` is not enough. | `internal/parse/parse.go:167` |
 | If a source sets `article_prefixes`, **only** pages under those paths count, with or without a date. The prefix page itself (the section index) never counts. | `internal/frontier/frontier.go:83` `IsArticlePath`; `internal/crawler/crawler.go:505` |
-| A source with `split_articles` turns one page of several topics into one item per topic. The container page is not an article. | `internal/crawler/crawler.go:508` |
-| An error page served as a normal page ("not found" with status 200) is never an article. | `internal/crawler/crawler.go:512` `LooksLikeNotFound` |
+| A source with `split_articles` turns one page of several topics into one item per topic. The container page is not an article. | `internal/crawler/crawler.go:503` |
+| An error page served as a normal page ("not found" with status 200) is never an article. | `internal/crawler/crawler.go:514` `LooksLikeNotFound` |
 | A story is labelled *opinion*, *explainer* or *analysis* from words in its URL path (for example `/opinion/`, `/explained/`). Opinion wins over the others. A plain report has no label. | `internal/kind/kind.go` `For` |
 | Each publisher has a type: official, think-tank, news, analysis, company or project. Every host in `sources.json` must have one (a test checks it). | `internal/sourcetype/sourcetype.go`; `internal/scheduler/shipped_sources_test.go:133` |
 
@@ -34,7 +34,7 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 | The category is stored on each page. Editing a source's category re-labels its old pages on the next crawl. | `CLAUDE.md` conventions; `internal/store/postgres.go` page upsert |
 | **UPSC edition** = `india`, `world`, `upsc`, `editorial`. **Engineering edition** = `tech`, `ai`. | `internal/track/track.go:23`; copies in `web/lib/view.ts:21` and `edge/telegram.js` (must stay in step) |
 | `funding` belongs to no edition. It feeds the Startups page and the email's "Startups and funding" section. | `internal/track/track.go:23`; `internal/digestmail/render.go:147` |
-| The **email** is one general "Top news" edition for everyone, whatever edition a reader picked at signup. Telegram and Slack/Discord posts still use the per-edition lists. | `internal/digestmail/run.go:166`; `internal/api/subscription.go:127` |
+| The **email** is one general "Top news" edition for everyone, whatever edition a reader picked at signup. Telegram and Slack/Discord posts still use the per-edition lists. | `internal/digestmail/run.go:157`; `internal/api/subscription.go:127` |
 | Indian Express must always be in the default sources (a test enforces it). | `internal/scheduler/shipped_sources_test.go:63` |
 
 ### 1.3 Ranking, importance and story grouping
@@ -76,7 +76,7 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 | Rule | Code |
 |---|---|
 | To add a source: run `cmd/checksource` on the seed URL, read its verdict (WORKS, PARTIAL, NO) and its robots.txt AI-policy note, then add an entry with `name`, `seed`, `category` and path prefixes to `sources.json`. Add its host to `internal/sourcetype`. | `cmd/checksource/main.go`; `internal/scheduler/sources.go` `ParseSources` |
-| `max_depth` is 0 to 10 (default 1). `days_back` is 0 to 30 and needs a `{date:...}` seed. | `internal/scheduler/sources.go:20`, `:202` |
+| `max_depth` is 0 to 10 (default 1). `days_back` is 0 to 30 and needs a `{date:...}` seed. | `internal/scheduler/sources.go:22`, `:204` |
 | At most **60** distinct sites (`MAX_SITES`). Startup fails above it. | `crawl.yml:53`; `internal/scheduler/sources.go:251` `CheckSiteLimit` |
 | The crawler obeys robots.txt for its own user agent (RFC 9309). A server error on robots.txt means "disallow all" until it recovers. | `internal/robots/robots.go` |
 | The AI-policy note (which AI bots a site disallows) is for information. The owner decides. It is shown on `/sources`. Sites that block bots are never worked around. | `cmd/checksource/main.go:273`; `web/app/sources/page.tsx:70`; `CLAUDE.md` |
@@ -91,9 +91,9 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 
 | Rule | Code |
 |---|---|
-| **Double opt-in.** Signup stores an unconfirmed address and mails a confirm link. Nothing is sent until the reader presses the button on `/confirm`. The button sends a POST, so mail scanners cannot confirm by accident. | `internal/api/subscribe.go:139` `subscribe`, `:196` `confirm`; `web/app/confirm` |
-| The signup answer is the same for new, pending and confirmed addresses, so nobody can test who subscribed. | `internal/api/subscribe.go:136` |
-| A form cannot change a confirmed reader's choices. A reader who unsubscribed and signs up again starts over unconfirmed, with a new token. | `internal/api/subscribe.go:171`; `internal/store/postgres.go:711` `Subscribe` |
+| **Double opt-in.** Signup stores an unconfirmed address and mails a confirm link. Nothing is sent until the reader presses the button on `/confirm`. The button sends a POST, so mail scanners cannot confirm by accident. | `internal/api/subscribe.go:132` `subscribe`, `:196` `confirm`; `web/app/confirm` |
+| The signup answer is the same for new, pending and confirmed addresses, so nobody can test who subscribed. | `internal/api/subscribe.go:129` |
+| A form cannot change a confirmed reader's choices. A reader who unsubscribed and signs up again starts over unconfirmed, with a new token. | `internal/api/subscribe.go:173`; `internal/store/postgres.go:711` `Subscribe` |
 | At most one confirmation mail per address every **10 minutes**. | `internal/api/subscribe.go:53` `confirmGap` |
 | Choices: **length** `1min` (headlines and why it matters) or `7min` (summaries). Default `1min`. | `internal/track/track.go:19` |
 | Choices: **frequency** `daily` or `weekly`. Weekly goes out on **Sunday** with the top stories of 7 days. Unknown values become daily. | `internal/track/track.go:51`; `internal/digestmail/run.go:21`, `:132` |
@@ -104,15 +104,15 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 | Edition size. 1-minute read: 10 top stories, then 4 per section. 7-minute read: 6 top stories, then 3 per section. At most 6 sections, at most 4 stories from one site. | `internal/digestmail/render.go:25`, `:140` |
 | Every headline links to the story page on Postpaper, not to the publisher. | `internal/digestmail/render.go:39` |
 | Recipients: confirmed, not unsubscribed, not bounced. **Pro members are mailed first.** | `internal/store/postgres.go:1097`; `internal/digestmail/run.go:122` |
-| **Provider: Brevo.** `MAIL_PROVIDER=log` only prints mails. A real send needs `MAIL_FOOTER` (sender name and postal address) and `PUBLIC_API_URL`. | `internal/config/config.go:346`; `cmd/senddigest/main.go:84` |
+| **Provider: Brevo.** `MAIL_PROVIDER=log` only prints mails. A real send needs `MAIL_FOOTER` (sender name and postal address) and `PUBLIC_API_URL`. | `internal/config/config.go:346`; `cmd/senddigest/main.go:91` |
 | **Send cap: 250 mails per day** (Brevo free plan: about 300 per day, and confirmations count too). The rest wait for the next run. | `cmd/senddigest/main.go:51`; `internal/digestmail/run.go:150` |
-| The send stops after 5 failures in a row, on a refused account, or on a rate limit. | `internal/digestmail/run.go:18`, `:183` |
+| The send stops after 5 failures in a row, on a refused account, or on a rate limit. | `internal/digestmail/run.go:18`, `:176` |
 | **Unsubscribe.** Every mail has an unsubscribe link (a page with a button) and a one-click unsubscribe header. Unsubscribing keeps the address, marked unsubscribed. | `internal/digestmail/render.go:578`; `internal/api/subscribe.go:222`; `web/app/unsubscribe` |
 | **Manage link.** The mail footer links `/manage?token=...`, where a reader changes length, frequency and topics, unsubscribes, or deletes their data. Editions cannot be changed there. An unsubscribed reader gets "sign up again". | `internal/api/subscription.go:96`; `web/app/manage` |
 | **Lost manage link**: `/login` → "Newsletter subscribers" mails a fresh link. Only active subscribers get it, at most once per **2 minutes** per address, and the answer is always the same. | `internal/api/subscription.go:18`, `:239` |
 | A logged-in account with a **confirmed** email can manage the newsletter from `/account/newsletter`. | `internal/api/account_newsletter.go:8` |
 | **Bounces**: a Brevo hard bounce, blocked or invalid address stops mail. A spam complaint also unsubscribes. Opens and clicks are ignored. | `internal/api/brevo.go:18` |
-| **Sponsor line**: one labelled line, only when both text and an http(s) link are set. Never in a Pro member's mail. | `internal/digestmail/run.go:230` `sponsorFor` |
+| **Sponsor line**: one labelled line, only when both text and an http(s) link are set. Never in a Pro member's mail. | `internal/digestmail/run.go:231` `sponsorFor` |
 
 ---
 
@@ -120,7 +120,7 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 
 | Rule | Code |
 |---|---|
-| **Telegram channels**: one post per edition per day, to `TELEGRAM_CHAT_UPSC` and `TELEGRAM_CHAT_ENGINEERING`. It is a 1-minute read of at most 5 stories plus a quiz link. It is skipped with fewer than 3 stories. | `internal/digestmail/channels.go:38` `RunChannels`; `internal/config/config.go:225` |
+| **Telegram channels**: one post per edition per day, to `TELEGRAM_CHAT_UPSC` and `TELEGRAM_CHAT_ENGINEERING`. It is a 1-minute read of at most 5 stories plus a quiz link. It is skipped with fewer than 3 stories. | `internal/digestmail/channels.go:39` `RunChannels`; `internal/config/config.go:225` |
 | Telegram failure: a rate limit ends the step until the next run. Other failures move on to the next channel. If every post fails, the job turns red. A mail outage never blocks the channels. | `internal/digestmail/channels.go:74`; `cmd/senddigest/main.go:116` |
 | **Telegram bot** runs at the edge from the snapshot (no database, no AI). Commands: `/today` (top 5), `/topic <words>` (last 7 days), `/quiz`, `/brief`, `/help`. It stores no chat ids or messages. | `edge/telegram.js:1`; `web/app/privacy/page.tsx:98` |
 | **Slack/Discord teams** need `TEAM_POSTS=true`. A team pastes an incoming-webhook address and picks an edition. Only `hooks.slack.com/services/...` and `discord.com/api/webhooks/...` addresses over https are accepted. | `internal/api/teams.go:25` `joinTeam`; `internal/chat/chat.go` |
@@ -134,11 +134,11 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 
 | Rule | Code |
 |---|---|
-| **Signup**: a username of 3 to 24 lowercase letters, digits or `_`, and a password of 10 to 200 characters that is not the username. Email is optional. | `internal/api/account.go:35`, `:89`; `internal/api/password.go:20` |
+| **Signup**: a username of 3 to 24 lowercase letters, digits or `_`, and a password of 10 to 200 characters that is not the username. Email is optional. | `internal/api/account.go:35`, `:89` `checkPasswordRules`; `internal/api/password.go:20` |
 | **10 recovery codes** are shown once at signup and can be remade. | `internal/api/account_more.go:12` |
 | Sessions last **30 days**. "Log out everywhere" ends them all. | `internal/api/account.go:21` |
 | **Email verification**: an added email gets a confirm link valid **24 hours**. Until it is confirmed, the email cannot be used to log in or reset. | `internal/api/account_email.go:12`; `internal/store/accounts_postgres.go:68` |
-| **Password reset** by email: the link works once and lasts **1 hour**. It ends every session. Without a confirmed email, use a recovery code. | `internal/api/account_email.go:13`, `:24` |
+| **Password reset** by email: the link works once and lasts **1 hour**. It ends every session. Without a confirmed email, use a recovery code. | `internal/api/account_email.go:13`, `:123` |
 | **Lockout**: 8 wrong tries for one username (or email) in **15 minutes** gives "wait 15 minutes". More than 120 wrong tries site-wide slows every try, but locks nobody out. | `internal/api/account.go:26`, `:191` `throttled`; `internal/api/admin.go:35` |
 | Sign in with Google (optional) keeps only Google's anonymous id, never the email. A new Google user gets a generated `reader_xxxxxx` username. | `internal/api/google.go:17`, `:97` |
 | **What syncs**: bookmarks (up to 300), revision-map marks (300), flashcard progress (5,000 cards), reading streak, missed quiz questions (30). The Pro notepad syncs separately (section 6). | `internal/api/account_sync.go:22` |
@@ -154,8 +154,8 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 | **Plans** (`PRO_PLANS`, paise:days): **Rs 99 = 31 days**, **Rs 249 = 92 days**. A bad or duplicate amount stops startup. | `internal/config/config.go:221`, `:446` `ParsePlans` |
 | Button labels and links on `/pro` come from `PRO_MONTHLY_*` and `PRO_QUARTERLY_*` on Vercel. With no link set, the page says "Pro is opening soon". | `web/lib/site.ts:10`; `web/app/pro/page.tsx:12` |
 | **Pro unlocks**: no sponsor line; a printable day and week (`/pro/edition`); being mailed first; a synced notepad with tags and search (up to 10,000 notes). | `web/app/pro/page.tsx:18`; `internal/api/pro_notes.go:18` |
-| Pro also unlocks **Ask** (`/ask`): questions up to 300 characters, answered only from recent stories, with sources. It is not listed on `/pro`. | `internal/api/ask.go:50` |
-| Free for everyone: reading, the notepad on one device, quiz, flashcards, streak. | `web/app/pro/page.tsx:29` |
+| Pro also unlocks **Ask** (`/ask`): questions up to 300 characters, answered only from recent stories, with sources. It is not listed on `/pro`. | `internal/api/ask.go:52` |
+| Free for everyone: reading, the notepad on one device, quiz, flashcards, streak. | `web/app/pro/page.tsx:31` |
 | **Razorpay flow**: the buyer pays on a Razorpay Payment Page using the **same email they subscribe with**. Razorpay calls `/billing/razorpay`, and the signature is checked with the webhook secret. | `internal/api/billing.go:42` |
 | Only a **captured INR** payment whose amount matches a plan buys days. Other amounts buy nothing: they are logged and kept in `pro_unmatched` for the admin Pro tab. | `internal/api/billing.go:84`, `:90` |
 | Each payment id counts **once**, so a repeated webhook cannot extend twice. | `internal/store/postgres.go:1252` `ProExtend` |
@@ -175,7 +175,7 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 | Deliveries, channel posts, job runs, quizzes, intros | **60 days** | `crawl.yml:125` |
 | Unconfirmed signups | deleted after **30 days** | `crawl.yml:135` |
 | Confirmed and unsubscribed subscribers | until they delete. The unsubscribed row is the record that they asked for no mail. | `crawl.yml:131` |
-| Accounts, synced data, Pro members, Pro notes | until the person deletes or asks | `docs/DATA_REQUESTS.md:108` |
+| Accounts, synced data, Pro members, Pro notes | until the person deletes or asks | `internal/store` (no automatic deletion); `docs/DATA_REQUESTS.md:108` |
 | `pro_payments` (payment id, email), `pro_unmatched` (plus amount), `admin_audit` | **kept** for accounting and audit | `crawl.yml:124`; `internal/db/migrations/00020_pro_members.sql` |
 | Telegram bot users, readers without an account | nothing stored | `web/app/privacy/page.tsx:98` |
 
@@ -197,7 +197,7 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 | Confirm mail / manage-link mail per address | 10 min / 2 min | `subscribe.go:53`; `subscription.go:18` |
 | Login, recovery code, reset, Pro link | 8 wrong tries per key in 15 min | `internal/api/account.go:26` |
 | AI time per run (`LLM_BUDGET`) | **12 minutes**. Unfinished work waits for the next run. | `crawl.yml:45`; `internal/config/config.go:194` |
-| AI requests per run (`LLM_MAX_REQUESTS`) | **220** bulk requests, retries included (about 30 is normal). Long summaries, concepts, quiz and intro do not count. | `crawl.yml:48`; `internal/scheduler/scheduler.go:60`, `:131` |
+| AI requests per run (`LLM_MAX_REQUESTS`) | **220** bulk requests, retries included (about 30 is normal). Long summaries, concepts, quiz and intro do not count. | `crawl.yml:48`; `internal/scheduler/scheduler.go:59`, `:130` |
 | Quota exhausted | a second rate limit after a pause ends all AI work for that run | `internal/scheduler/quota.go:8` |
 | AI pacing | one request per 5 seconds; model `gemini-3.5-flash-lite` | `internal/summarize/gemini.go:20`, `:100` |
 | Summary window | articles dated within **7 days** get a summary | `crawl.yml:62` |
@@ -217,8 +217,8 @@ Only articles appear in the digest, the email and the channels. Listing pages, t
 | Measured | Where | Code |
 |---|---|---|
 | Subscribers: active, waiting to confirm, unsubscribed; confirm rate; progress to a goal of **500** active | Audience | `web/components/analytics-board.tsx:6`; `internal/api/subscription.go:186` |
-| Per day: signups, confirmations, unsubscribes, mails sent (1 to 365 days, India time) | Audience | `internal/store/store.go:836` `AudienceDay` |
-| Signups and confirm rate per campaign tag (`utm_source`; empty = "direct") | Audience | `internal/api/subscription.go:220`, `:20` `cleanSource` |
+| Per day: signups, confirmations, unsubscribes, mails sent (1 to 365 days, India time) | Audience | `internal/store/store.go:842` `AudienceDay` |
+| Signups and confirm rate per campaign tag (`utm_source`; empty = "direct") | Audience | `internal/api/subscription.go:224`, `:20` `cleanSource` |
 | Readers by length (1min/7min) and most-followed topics | Audience | `internal/store/store.go:824` `Audience` |
 | Mails today against the 300 limit; sent / not yet sent | Emails | `web/components/admin-tabs.tsx:10` |
 | Articles per day; backlog per AI stage; storage per table; source health (last run, failures, "silent" = no article in 3 days) | Content | `internal/api/admin_dashboard.go:60`, `:89` |

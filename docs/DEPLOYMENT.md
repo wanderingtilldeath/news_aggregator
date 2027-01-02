@@ -9,13 +9,22 @@ This documents how the news digest app (`crawlerx`) was deployed for a free live
 
 No secret values appear in this file. Where a secret is needed, the name and where to put it are given.
 
+> **Current state (checked against the code on 2027-01-02).** Much of this file records the first deployment. Where it disagrees with the points below, the points below are right. `.github/workflows/crawl.yml` and `edge/wrangler.toml` are the source of truth.
+>
+> - **Sources:** 57 entries in `sources.json`. The job sets `MAX_SITES=60`.
+> - **Schedule:** GitHub cron `30 0,6,12,18 * * *` (06:00, 11:30, 17:30, 23:30 IST). The Worker also has a cron, `45 0 * * *` (06:15 IST). It starts the workflow through GitHub's API with `send_mail=true`, because GitHub's own schedule can start late. That run sends the daily mail (held until 07:00 IST) and the channel posts.
+> - **Job:** `timeout-minutes: 75`, `TIMEZONE=Asia/Kolkata`, `SUMMARY_PROVIDER` defaults to `auto`, `CRAWL_TIMEOUT=30m`, `LLM_BUDGET=12m`. It uses the `Production` environment, which holds the Gemini, Brevo and Telegram secrets. Steps after the crawl: check the run (fails on rejected model credentials or fewer than `MIN_NEW_ARTICLES`, default 20, new articles in 24 h), prune, test the Worker, publish the snapshot, warm the caches, email the digest.
+> - **Front end:** the public site is the Next.js app in `web/`, deployed on **Vercel** (`https://www.postpaper.in`). It renders on the server and calls the Worker (`API_BASE_URL`). The Vercel notes in sections 3 and 11 are about an older, deleted React project. The static page in `internal/api/static/` is still served by the Go API.
+> - **Worker caching:** Workers Cache is on (`[cache] enabled = true`). Proxied origin answers keep the origin's browser `Cache-Control` and get `s-maxage`: stories 6 h, digest and other reads 1 h, `/img` 24 h. Origin errors get `no-store`. With the cache on, static asset requests count as Worker requests (Free plan: 100,000 a day).
+> - **Keeping Render awake:** a Worker cron, `*/10 1-17 * * *`, pings Render's `/digest.html` every 10 minutes from 06:30 to 23:20 IST. That is about 527 of Render's 750 free hours a month.
+
 ---
 
 ## 1. What the app is
 
 `crawlerx` is one static Go binary (Go 1.26, module `github.com/wanderingtilldeath/news-aggregator`).
 
-- **Crawls** a list of sources (`sources.json`, 43 entries) once a day, depth 1, honouring robots.txt, 1 s per-host delay, 2 in flight per host, 2 MiB body cap.
+- **Crawls** a list of sources (`sources.json`, 57 entries now, 43 at the first deployment) every 6 hours, depth 1, honouring robots.txt, 1 s per-host delay, 2 in flight per host, 2 MiB body cap.
 - **Stores** pages in Postgres (queue, visited set, pages, a full-text index). Migrations are embedded and run at every start under a Postgres advisory lock (goose).
 - **Summarises** new articles into a 3-bullet gist: Gemini if a key is set, otherwise an extractive fallback (page description plus first sentences). Gists are stored, so restarts never re-spend quota.
 - **Serves** a JSON API and two static pages: the news page at `/` (also `/digest.html`: lead story, latest, a block per category, section pages, search, paging) and a crawl dashboard at `/dashboard.html`.
@@ -29,7 +38,7 @@ API surface used by the digest page: `GET /digest`, `GET /digest/sources`, `GET 
 
 ```
                          ┌─────────────────────────────────────────────┐
- GitHub Actions cron     │ 06:00 IST daily + manual "Run workflow"     │
+ GitHub Actions cron     │ every 6 h + Worker dispatch + manual        │
  (.github/workflows/     │  1. build crawlerx                          │
   crawl.yml)             │  2. crawl sources.json  ─────────────┐ │
                          │  3. prune old rows            ──────────┐ │ │
@@ -53,7 +62,7 @@ Roles:
 | Component | Role | Always on? |
 |---|---|---|
 | **Neon** | The only datastore | Suspends after 5 min idle, resumes on first query |
-| **GitHub Actions** | The only thing that crawls; also builds and publishes the snapshot | Runs daily, ~5–7 min |
+| **GitHub Actions** | The only thing that crawls; also builds and publishes the snapshot | Runs every 6 hours; up to 75 min allowed |
 | **Render** | Serve-only API for the paths the snapshot can't answer (30-day view, text search, dashboard) | Sleeps after 15 min idle, ~1 min to wake |
 | **Cloudflare Worker + static assets** | What visitors hit. Serves the last 7 days with no dependence on Render or Neon | Global, no cold start |
 
@@ -66,7 +75,7 @@ Why the web service and the crawler are separate processes: any `crawlerx` with 
 1. **Scope.** Four projects were considered (gatekeeper, verity, docs-rag-ingest, news_aggregator). The user chose to deploy one at a time, **news_aggregator first**; gatekeeper was dropped; verity and docs-rag-ingest are not yet deployed. (`docs-rag-digest` does not exist; the closest is `docs-rag-ingest`.)
 2. **Hosting survey.** Free options compared: Render, Railway, Fly.io, Koyeb, Vercel, Hugging Face Spaces, Cloudflare, Oracle Always Free (cut to 2 OCPU / 12 GB on 2026-06-15), GCP e2-micro, AWS/Azure credits, Hetzner (paid), plus Neon/Supabase for Postgres. Railway, Fly.io and Koyeb are not free for new accounts; Vercel is serverless/non-commercial only and cannot run a long-lived Go server; an Oracle VM would be always-on but needs a card.
 3. **Chosen stack:** Render (Docker) for the web service, Neon for Postgres, GitHub Actions for the crawl, Cloudflare Worker for the public face.
-4. **Vercel was tried and removed.** A leftover Vercel project (from the old React frontend on the `master` branch) failed on every push to `main`/`slim-deploy`. No Vercel file exists in any branch; the failure came from the project's own settings. The user deleted the Vercel project. Nothing in the repo references Vercel.
+4. **Vercel was tried and removed.** A leftover Vercel project (from the old React frontend on the `master` branch) failed on every push to `main`/`slim-deploy`. No Vercel file exists in any branch; the failure came from the project's own settings. The user deleted the Vercel project. (Later, the new Next.js site in `web/` was deployed to a new Vercel project. See the box at the top.)
 5. **Caching redesign.** The first Worker version cached with the Cache API, which is **per Cloudflare data center**. A warm-up from a US runner could not warm other regions, so the first visit from a new location still hit cold Render + cold Neon + ~24 uncached images. It was replaced by a snapshot of the last 7 days deployed as static assets (section 7).
 
 ---
@@ -157,6 +166,8 @@ Checks on a correct deploy: `/digest.html` 200, `/digest/sources` 200, `Cache-Co
 
 ### 5.3 GitHub Actions
 
+*As first deployed. For the current triggers, timeout and settings, see the box at the top and `crawl.yml` itself.*
+
 Workflow `.github/workflows/crawl.yml`, job `crawl` on `ubuntu-latest`, `timeout-minutes: 45`, `concurrency: crawl` (no cancel). Triggers: `schedule: cron "30 0 * * *"` (00:30 UTC = 06:00 IST) and `workflow_dispatch`.
 
 Job environment: `DATABASE_URL`, `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (all from secrets), and `WORKERS=16`, `SOURCES=sources.json`, `RUN_ON_START=true`, `TIMEZONE=UTC`, `MAX_SITES=45`, `IMAGE_CACHE_MB=32`, `GOMEMLIMIT=1500MiB`, `SUMMARY_PROVIDER` (variable, default `extractive`), `SUMMARY_WINDOW_DAYS` (variable, default `7`), `LLM_MAX_REQUESTS` (variable, default `220`), `PAGE_RETENTION_DAYS` (variable, default `60`, at least `30`), `SUMMARY_BATCH=12`, `USER_AGENT` (variable, default `CrawlerX/1.0 (+https://github.com/<repo>)`).
@@ -197,7 +208,7 @@ Deployed to `https://news-digest-edge.crawlerx.workers.dev` (account subdomain `
 ## 6. The daily flow, step by step
 
 1. 00:30 UTC: GitHub starts the job.
-2. The job builds `crawlerx`, starts it with `SOURCES=sources.json` and `RUN_ON_START=true`. It crawls the 47 sources (16 workers, 1 s delay per host), extracts titles, dates, images and text, stores pages in Neon, then summarises new articles (batches of 12 with Gemini, or extractively), and looks up images from cited source pages. It logs `digest run complete` and is stopped.
+2. The job builds `crawlerx`, starts it with `SOURCES=sources.json` and `RUN_ON_START=true`. It crawls the sources (57 now; 16 workers, 1 s delay per host), extracts titles, dates, images and text, stores pages in Neon, then summarises new articles (batches of 12 with Gemini, or extractively), and looks up images from cited source pages. It logs `digest run complete` and is stopped.
 3. Old rows are pruned.
 4. `scripts/build-snapshot.sh` starts `crawlerx` again, serve-only on `127.0.0.1:18080` (`env -u SOURCES -u RUN_ON_START WORKERS=0 READ_ONLY=true`), so the snapshot is exactly what the live API returns.
 5. `wrangler deploy` uploads `edge/assets/` and the Worker code. A deploy replaces the whole asset set at once. That is the cache invalidation.
@@ -327,14 +338,14 @@ Static assets on the free plan: up to 20,000 files per version, 25 MiB per file;
 | "Invalid workflow file … line 79" | `run: echo "Skipping the snapshot: set ..."`: the `: ` inside an unquoted scalar is read as a YAML key | Use a block scalar (`run: \|`); validate workflow YAML with a parser before pushing |
 | Run green but nothing published; Worker still old (`x-edge: HIT/MISS`, `/snapshot.json` 404) | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets missing, so "Publish snapshot" was skipped and "Snapshot skipped" ran | Add both secrets, run again |
 | Render live but `/digest.html` 404, `/digest/sources` 404, `POST /crawls` returns 201, old startup log line `no -redis-url` | Render was building `main` before `slim-deploy` was merged (and later, an old Dockerfile with `COPY . .` / `-o /out/app`) | Set the branch to the one with the new code (now `main`) and redeploy |
-| Vercel deployment failed on every push | A leftover Vercel project built the old React frontend that no longer exists on these branches | Project deleted; nothing in the repo references Vercel |
+| Vercel deployment failed on every push | A leftover Vercel project built the old React frontend that no longer exists on these branches | Project deleted (the current Next.js site in `web/` uses a new Vercel project) |
 | First page load very slow | Everything missed: empty per-data-center cache, Render asleep, Neon asleep, ~24 uncached images | Replaced by the static snapshot (section 7) |
 | `/digest.html` would serve the JSON API | Cloudflare's default HTML handling maps `digest.html` to `/digest` | `html_handling = "none"` |
 | Soft-404 card "Not Found" with the OOPS picture | Error page served with HTTP 200 matched `article_prefixes` | `LooksLikeNotFound` filter + one-time `UPDATE` |
 | Snapshot 51 MB | A few large PNGs | 700 KB cap per image |
 | `docker build`: `docker-credential-desktop` not found | Docker Desktop's helper not on `PATH` | `export PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`; also dropped the `# syntax=` line |
 | `wrangler dev` in a node-slim container: "No CA certificates were loaded" | The image lacks `ca-certificates` | `apt-get install -y ca-certificates` first (or run wrangler natively) |
-| `npx vercel …` / `wrangler` say not authenticated | No login on this machine | `wrangler login` (browser); Vercel is no longer used |
+| `npx vercel …` / `wrangler` say not authenticated | No login on this machine | `wrangler login` (browser); for Vercel, `npx vercel login` (the `web/` site is deployed there) |
 | `git commit`: `index.lock: File exists` | A transient lock from another git process | Retry once the lock is gone (do not chain a push after a failed commit) |
 | Git push to delete remote `master` rejected: `refusing to delete the current branch` | `master` is the default branch | Change the default branch to `main` first, then delete |
 
@@ -408,7 +419,7 @@ Defaults from `internal/config/config.go`.
 | `TIMEOUT` / `MAX_ATTEMPTS` / `LEASE` / `SHUTDOWN_GRACE` | `15s` / `5` / `1m` / `15s` | fetching and recovery |
 | `MAX_BYTES` | 2 MiB | body cap (keep it: 1 MiB would truncate some seed pages) |
 | `SOURCES` | empty | path(s) of sources JSON; setting it enables the scheduler |
-| `DIGEST_AT` / `TIMEZONE` | `06:00` / `Asia/Kolkata` | scheduler time (the job uses `UTC`) |
+| `DIGEST_AT` / `TIMEZONE` | `06:00` / `Asia/Kolkata` | scheduler time (the job sets `TIMEZONE=Asia/Kolkata`) |
 | `RUN_ON_START` | `false` | run the digest job at startup |
 | `MAX_SITES` | `0` (no limit) | startup fails above this many distinct sites |
 | `SUMMARY_PROVIDER` / `SUMMARY_MODEL` | `auto` / empty | `auto`, `gemini`, `extractive` |

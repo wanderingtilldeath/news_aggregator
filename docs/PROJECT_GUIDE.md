@@ -60,7 +60,7 @@ Facts here were checked against the code in the repository (module `github.com/w
 
 ## 1. The product
 
-Postpaper is a **resumable, polite news crawler that also runs a daily news digest**. It crawls a list of websites (about 50 sources in `sources.json`), stores each article, writes a short summary of it, and publishes the result as a newspaper-style front page, a JSON API, a daily email, chat posts and a set of study tools.
+Postpaper is a **resumable, polite news crawler that also runs a daily news digest**. It crawls a list of websites (57 sources in `sources.json`), stores each article, writes a short summary of it, and publishes the result as a newspaper-style front page, a JSON API, a daily email, chat posts and a set of study tools.
 
 It has two editions, called **tracks**:
 
@@ -1422,7 +1422,8 @@ The routing order is in chapter 5. Details worth knowing:
 - **`categoryOf`** is `item.category || 'other'`, the same fallback as `categorySQL` in Go.
 - **Published files** are served only for the exact query strings the snapshot was built with: `/cards` (empty or `?days=14&limit=200`), `/months`, `/concepts`, and `/entities` (empty or `?days=14&limit=150`). If `web/lib/api.ts` changes a query without `build-snapshot.sh` and the Worker's table changing too, the Worker silently falls back to the origin.
 - **Quiz and intro** are served from static files for today and the previous eight edition days; a missing file in that window is a 404 only if the snapshot itself exists.
-- **Caching:** snapshot answers send `max-age=300` and an `x-edge: snapshot` header; origin-proxied stories are cached six hours and other origin reads one hour.
+- **Caching:** snapshot answers send `max-age=300` and an `x-edge: snapshot` header. Origin answers go through **Workers Cache** (`[cache] enabled = true` in `wrangler.toml`; fetch's `cf` cache options do nothing on workers.dev). `cachedFromOrigin` keeps the origin's own `Cache-Control` for browsers and adds `s-maxage`: stories 6 h (`STORY_TTL`), digest and other reads 1 h (`DAILY_TTL`), `/img` 24 h (`IMG_TTL`). Origin errors get `no-store`. Cost: with the cache on, static asset requests count as Worker requests (Free plan: 100,000 a day).
+- **Crons:** `45 0 * * *` (06:15 IST, must equal `CRAWL_CRON`) dispatches the crawl workflow with `send_mail=true` through GitHub's API. `*/10 1-17 * * *` pings Render's `/digest.html` every 10 minutes from 06:30 to 23:20 IST to keep it awake (about 527 of the 750 free hours a month) without waking Neon.
 - **The Telegram bot** (`edge/telegram.js`) answers `/today [track]`, `/topic <words>`, `/quiz [track]` (sends up to five native quiz polls) and `/brief [track]`. The webhook checks a secret header. It replies 200 immediately and sends its answers in the background, because Telegram retries slow responses. Its track-to-category table is a copy of `internal/track`; keep them in step.
 
 ## 34. Scripts
@@ -1602,8 +1603,7 @@ The crawl job builds from the repository's default branch, so a change takes eff
 **Documents that are partly out of date** (this guide and the code are the reference):
 
 - `docs/CONCEPTS.md` describes the pre-Postgres design (`cmd/crawler`, `internal/fetcher`, a channel job queue, metrics). Its Go teaching is still sound, but its file references are not.
-- `docs/DEPLOYMENT.md` gives a daily 06:00 IST schedule (it is every six hours), 43 or 47 sources (it is 50), `MAX_SITES=45` (it is 60), and says nothing references Vercel (the web app is deployed there). Its Worker route list predates the story, month, cards and quiz routes.
-- `README.md` says "43 sources" and describes the old static front page.
-- `.env.demo.example` lists crawl-job values that no longer match `crawl.yml`.
+- `docs/DEPLOYMENT.md` is mostly the history of the first deployment. A "Current state" box at its top corrects the schedule, source count, job settings, Vercel and Worker caching. Its Worker route list predates the story, month, cards and quiz routes.
+- `docs/REFERENCE.md` and `docs/INFRA_FEATURES_INTERVIEW.md` are older; see `docs/README.md` for what each document is still good for.
 
 **Where to go next.** `FEATURES.md` is the ledger, with one entry per subsystem (key files, schema dependencies, trade-offs) and the removed Upcoming calendar marked Deprecated. `docs/ROADMAP.md` lists what is built and what is planned. `CLAUDE.md` is the shortest summary of the conventions. `docs/CONCEPTS.md` is a good introduction to Go concurrency despite its dated file references.

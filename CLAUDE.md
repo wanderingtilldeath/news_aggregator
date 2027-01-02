@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-CrawlerX (Go module `github.com/wanderingtilldeath/news-aggregator`): a resumable, polite crawler that also runs a daily news digest. It crawls the sites in `sources.json`, writes a gist per article, and serves a newspaper-style front page ("Postpaper") plus a JSON API. Postgres is the only service. README.md has the full feature and deploy detail; `docs/CONCEPTS.md` explains the design.
+CrawlerX (Go module `github.com/wanderingtilldeath/news-aggregator`): a resumable, polite crawler that also runs a daily news digest. It crawls the sites in `sources.json`, writes a gist per article, and serves a newspaper-style front page ("Postpaper") plus a JSON API. Postgres is the only service. The public front end is the Next.js app in `web/` (deployed on Vercel); it renders on the server and calls the API through the Cloudflare Worker (`API_BASE_URL`). `docs/README.md` is the index of the docs; `docs/PROJECT_GUIDE.md` is the main reference (`docs/CONCEPTS.md` describes an older design).
 
 ## Commands
 
@@ -21,7 +21,7 @@ go run ./cmd/crawlerx -sources sources.json -run-on-start   # daily digest run n
 go run ./cmd/checksource https://example.com/blog/          # vet a site before adding it to sources.json
 ```
 
-- `TEST_DATABASE_URL` must point at a **disposable** Postgres. `internal/testutil` creates one schema per test and drops it; tests that create and drop schemas refuse a URL that is not local (`IsLocalURL`: localhost, 127.0.0.1 or host `postgres`).
+- `TEST_DATABASE_URL` must point at a **disposable** Postgres. `internal/testutil` creates one schema per test and drops it. Nothing stops you from pointing it at a remote database: `testutil.IsLocalURL` (localhost, 127.0.0.1 or host `postgres`) exists but is not called anywhere, so check the URL yourself.
 - `-p 1` matters: integration packages share one database.
 - `internal/e2e` spawns `crawlerx` as a subprocess (`kill -9` and SIGTERM tests). `TestSIGTERMReleasesLeasesAndExitsCleanly` already fails on a clean checkout; it is not caused by new changes.
 - Migrations (`internal/db/migrations`, goose) and the web pages (`internal/api/static`) are embedded in the binary. Use a direct Neon connection string (no `-pooler`): the pgx statement cache and goose's advisory lock break behind transaction pooling.
@@ -34,7 +34,7 @@ Config is flags with env fallbacks (`internal/config`); `cmd/crawlerx/main.go` w
 - **Serve-only web box** (Render): `WORKERS=0 READ_ONLY=true`, no `SOURCES`. `READ_ONLY` removes `POST /crawls`. Memory is tight (`GOMEMLIMIT=180MiB`), so it never crawls.
 - **Crawl job** (GitHub Actions, `.github/workflows/crawl.yml`): runs `crawlerx -listen=` with `SOURCES=sources.json`, waits for the log line `digest run complete`, stops it, prunes old rows, then runs `scripts/build-snapshot.sh` and `wrangler deploy`. That workflow greps the log, so do not reword the message.
 
-Request path for the public site: Cloudflare Worker (`edge/worker.js`) answers `/` and `/digest`, `/digest/sources` for the 1, 2 and 7 day views from a static snapshot (`snapshot.json`; `/img/*` are static assets beside it) built by the crawl job, and proxies everything else (30-day view, text search, `/dashboard.html`) to Render. **The Worker re-implements the filtering in `internal/api`/`internal/store` in JS** (category, source, query, paging, `categoryOf`). A change to `/digest` filtering must be made in both places; compare their output for the same query.
+Request path for the public site: the browser loads the Next.js site from Vercel, which fetches data on the server from the Worker. The Cloudflare Worker (`edge/worker.js`) answers `/` and `/digest`, `/digest/sources` for the 1, 2 and 7 day views from a static snapshot (`snapshot.json`; `/img/*` are static assets beside it) built by the crawl job, and proxies everything else (30-day view, text search, `/dashboard.html`) to Render, cached with Workers Cache (`s-maxage` per path, origin errors `no-store`). **The Worker re-implements the filtering in `internal/api`/`internal/store` in JS** (category, source, query, paging, `categoryOf`). A change to `/digest` filtering must be made in both places; compare their output for the same query.
 
 Core pieces (all under `internal/`):
 
@@ -42,7 +42,7 @@ Core pieces (all under `internal/`):
 - `crawler`: worker loop: claim URL, robots check, politeness gate, fetch, parse, save page, enqueue links.
 - `scheduler`: loads `sources.json` (`sources.go` validates every field), starts one crawl per source at `DIGEST_AT` (one run per day, guarded by a `job_runs` row), then pipelines summaries and source-image lookups while crawling continues.
 - `store`: `Store` interface with `Postgres` and `Memory` implementations. **They must behave the same**: every filter in `DigestQuery` is written twice (SQL in `postgres.go`, Go in `memory.go`) and tested in both.
-- `api`: HTTP handlers and the embedded pages. `/` is the news page (`static/index.html`, also served at `/digest.html`, the Render health check path); `/dashboard.html` is the crawler dashboard.
+- `api`: HTTP handlers and the embedded pages. `/` on the Go API is the older static news page (`static/index.html`, also served at `/digest.html`, the Render health check path); `/dashboard.html` is the crawler dashboard.
 - `images`: `/img/{article id}` proxy. It looks the image URL up by article id, never from the request, so it is not an open proxy; refuses private addresses.
 - `summarize`: Gemini (batched) or extractive fallback. `fetch`, `robots`, `politeness`, `parse`, `urlnorm` are the polite-fetch building blocks.
 
@@ -52,7 +52,8 @@ Core pieces (all under `internal/`):
 - A page's host is derived in SQL from its URL (`hostSQL`). It is NULL-safe on purpose: a non-http URL once made `/digest` return 500.
 - An item counts as an *article* only with its own published date, or under a source's `article_prefixes`. Listing and tag pages stay out of the digest.
 - Every `sources.json` entry needs a `category`; a test enforces it, and that Indian Express stays present. Check a site with `cmd/checksource` and read the robots.txt AI-policy `note` before adding it; sites that block bots are not worked around.
-- The front page is one static HTML file with no libraries or external fonts. All DOM is built with `node()` (textContent only) and links pass through `safeURL()`; never use `innerHTML` with feed data. State lives in the URL (`days`, `category`, `source`, `q`, `page`).
+- The Next.js site (`web/`) is the public front end: read `web/AGENTS.md` and `web/README.md` before changing it. It keeps the same URL state (`days`, `category`, `source`, `q`, `page`).
+- The older static page (`internal/api/static/index.html`) is one HTML file with no libraries or external fonts. All DOM is built with `node()` (textContent only) and links pass through `safeURL()`; never use `innerHTML` with feed data. State lives in the URL (`days`, `category`, `source`, `q`, `page`).
 - Snapshot size is bounded by `SNAPSHOT_MAX_IMAGE_BYTES` (default 3000000); larger pictures fall back to a site tile.
 
 ## Slash commands and the feature ledger

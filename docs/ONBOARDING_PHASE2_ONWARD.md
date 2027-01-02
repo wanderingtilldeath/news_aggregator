@@ -727,9 +727,9 @@ Lines 113, 114, 129 and 130 each construct a mail sender with the same arguments
 
 | Claim | Reality |
 | --- | --- |
-| `CLAUDE.md`: tests refuse non-local URLs | Not enforced (F1) |
-| `README.md`: "40+" sources, diagram says 43 | `sources.json` has 57 entries |
-| `CLAUDE.md`: front page is a static HTML file | `web/README.md`: the Next.js app is replacing it |
+| `CLAUDE.md`: tests refuse non-local URLs | Not enforced (F1). Fixed in `CLAUDE.md` on 2027-01-02; the code gap remains. |
+| `README.md`: "40+" sources, diagram says 43 | Fixed on 2027-01-02: 57 entries |
+| `CLAUDE.md`: front page is a static HTML file | Fixed on 2027-01-02: the Next.js app in `web/` is the public front end |
 
 ### Not reviewed
 

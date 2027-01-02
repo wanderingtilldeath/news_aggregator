@@ -1347,70 +1347,304 @@ A test (`TestPostgresTwoProcessesShareOneQueue`) runs two claimers against one d
 
 ## 32. The Next.js site (`web/`)
 
-**Stack.** Next.js 16 with React 19, the React Compiler and **Cache Components** turned on (`cacheComponents: true`, `partialPrefetching: true`). It is deployed on Vercel with `web` as the root directory. It has no test suite; checks are `npm run lint`, `npx tsc --noEmit` and `npm run build`. `web/AGENTS.md` warns that this Next.js version differs from older ones, so read the docs in `node_modules/next/dist/docs/` before changing framework-level code.
+**Stack.** Next.js 16.4 with React 19.3 and the React Compiler. `web/next.config.ts` turns on `cacheComponents`, `partialPrefetching` and `reactCompiler`, and nothing else. The only runtime dependencies are `next`, `react` and `react-dom`. It deploys on Vercel with `web` as the root directory. `web/AGENTS.md` warns that this Next.js differs from older versions: read the guides in `web/node_modules/next/dist/docs/` before you change framework-level code (caching, routing, metadata).
 
-**All data goes through one helper.** `web/lib/api.ts` has `getJSON`, marked `"use cache"` with `cacheLife({ stale: 300, revalidate: 1800, expire: 86400 })`. The cache key is the path plus query. The base URL is `API_BASE_URL` (the Cloudflare Worker). Typed fetchers wrap it:
+**Layout of `web/`.**
 
-| Fetcher | API call |
+| Path | Holds |
 |---|---|
-| `getDigest` | `/digest?days&category&source&q&page&page_size&detail&day` |
-| `getSources` | `/digest/sources` |
-| `getStory` | `/story/{id}` |
-| `getQuiz`, `getIntro` | `/quiz`, `/intro` with `track` and `day` |
-| `getCards` | `/cards?days=14&limit=200` |
-| `getConcepts` | `/concepts` |
-| `getGraph` | `/entities?days=14&limit=150` |
-| `getMonths`, `getMonth` | `/months`, `/month` |
-| `getPublicSources` | the published `sources.json` |
-| `getProStatus` | `/pro?token=` (no cache; a payment can activate a member at any moment) |
+| `app/` | Routes (one folder per path), `layout.tsx`, `error.tsx`, `not-found.tsx`, `loading.tsx`, `globals.css`, the server actions (`actions.ts`) and the metadata files (`sitemap.ts`, `robots.ts`, `manifest.ts`, Open Graph images). |
+| `components/` | About 78 files. Files without `"use client"` render on the server (`edition.tsx`, `views.tsx`, `article.tsx`, `site.tsx`, `graph-svg.tsx`). The rest handle interaction (`notebook.tsx`, `flashcards.tsx`, `quiz-player.tsx`, the games, `account-forms.tsx`, the admin tabs). |
+| `lib/` | Plain modules: `api.ts` (every API read), `safe.ts` (`safeURL`), `view.ts` (URL state), `site.ts` (env-driven constants), `local.ts` (localStorage helpers), the sync code, the game logic, and `*.test.ts` files. |
+| `lib/data/` | Word lists, puzzles and country shapes for the games, built once by `scripts/game-data.mjs` and committed. |
+| `public/widget.js` | The embeddable widget (see `web/README.md`). |
 
-A fetch that fails throws, and `app/error.tsx` shows the error page; a missing resource (404) returns null where a page expects it. The 1-day and 2-day views are fetched as 7 days (`fetchDays`) so a quiet period still has stories.
+### How a page gets its data
 
-**The request-time rule.** A page that depends on the clock or on request data must not be prerendered, or the build would bake in stale data and would need the API to be reachable. The pattern used everywhere is:
+**The browser never calls the API.** Server components and server actions call `API_BASE` (`lib/api.ts`), which is `API_BASE_URL` with trailing slashes removed, or `http://localhost:8080` when it is unset. In production it is the Cloudflare Worker (chapter 33). No CORS is needed. The only fetches the browser makes are to this site's own route handlers (`/api/suggest`, `/api/weather`) and to `/img/{id}` pictures.
+
+**Every public read goes through `getJSON`** in `lib/api.ts`:
+
+- It is marked `"use cache: remote"` with `cacheLife({ stale: 300, revalidate: 1800, expire: 86400 })`. An entry is fresh for 30 minutes, then served stale while it refreshes, and dropped after a day with no requests. The client router may reuse it for 5 minutes.
+- The cache key is the path plus query string, so each distinct view is its own entry.
+- The fetch times out after 30 seconds (a Render cold start takes about a minute).
+- A non-2xx answer throws with the API's `error` text. A 2xx answer that is not JSON also throws, so a proxy or wake-up page is never cached for hours. With `nullOn404` a 404 returns `null`.
+- Failures are logged with the full URL, because production hides server error text from the page.
+
+**Why `remote`.** Plain `"use cache"` lives in one serverless instance's memory, so most requests missed it and reached the Worker and Render. Commit `52c263c` switched `getJSON` and `imageWorks` to `"use cache: remote"`, which keeps one copy shared by all instances. The Next.js docs (`use-cache-remote.md`) say remote entries do not survive a deploy: the key includes the build id, so the first requests after a deploy go to the API again.
+
+**Typed fetchers** wrap `getJSON`:
+
+| Fetcher | API call | On failure |
+|---|---|---|
+| `getDigest` | `/digest?days&category&source&q&page&page_size&detail&day` | throws |
+| `getSources` | `/digest/sources?days&q` | throws |
+| `getStory` | `/story/{id}`; an id not matching `^[A-Za-z0-9_-]{1,128}$` returns `null` without a request | `null` on 404 |
+| `getAhead`, `getHistory` | `/ahead`, `/history` | throws; `getHistory` is `null` on 404 |
+| `getQuiz`, `getIntro` | `/quiz`, `/intro` with `track` and optional `day` | `null` on 404 |
+| `getCards` | `/cards?days=14&limit=200` | `null` |
+| `getConcepts` | `/concepts` | `[]` |
+| `getGraph` | `/entities?days=14&limit=150` | `null` |
+| `getMonths`, `getMonth` | `/months`, `/month?month&track` | `[]`, `null` |
+| `getPublicSources` | `/sources.json` | `[]` |
+
+The query strings of `getCards` and `getGraph` must match what the Worker serves from published files (chapter 33), or it falls back to the origin.
+
+**Not cached.** `getSubscription` (`/subscription?token=`) and `getProStatus` (`/pro?token=`) use `cache: "no-store"` with a 15 second timeout, because a payment or a settings change can happen at any moment. Both return `null` for a bad token and `"error"` when the API cannot be reached. Every server action is `no-store` too.
+
+**Which window the Worker answers.** `fetchDays` turns the 1 and 2 day views into a 7 day request, so a quiet day still has stories. The Worker answers `days` of 1, 2 and 7, `detail=1` and a recent `day=` from its snapshot. Anything else (30 days, a text search, another window) goes to Render on a cache miss.
+
+**The main picture.** `firstWithImage` checks up to six stories that name a picture and returns the first whose `/img/{id}` answers with an `image/` content type. `imageWorks` is cached the same way as `getJSON`. A timeout counts as a working picture, so a Render cold start does not hide good pictures.
+
+**The request-time rule.** With Cache Components, a page that reads the clock, cookies, `searchParams` or `params` cannot be prerendered. The build would also fail or bake in stale data if it called the API. The pattern used everywhere:
 
 ```tsx
-async function Page() {
-  await connection();          // opt this part out of prerendering
-  const now = Date.now();
+async function Body() {
+  await connection();          // this part renders per request, never at build time
+  const now = Date.now();      // safe after connection()
   const data = await getSomething();
   // ...
 }
-export default function Route() {
-  return <Suspense fallback={null}><Page /></Suspense>;
+export default function Page() {
+  return <Suspense fallback={<Loading />}><Body /></Suspense>;
 }
 ```
 
-A past deploy failed when a page prerendered a fetch that got a 429; that is why every page that calls the API reads at request time, and why builds were verified against an unreachable API.
+Pages that only await `searchParams` or `params` (`/quiz`, `/archive/[day]`) are request-time for that reason alone. The front page (`app/page.tsx`) shows a skeleton as its fallback; `components/edition.tsx` awaits `searchParams`, calls `connection()`, then reads the clock. A past deploy failed when a page prerendered a fetch that got a 429. That is why every page that calls the API renders at request time, and why the build must not need the API. The API data is still cached, so a request-time page does not mean a request to the API.
 
-**Routes.**
+**Errors.** A fetch that throws reaches `app/error.tsx`. Secondary reads (related stories, the funding card, "Today in history") add `.catch(() => null)` so one failure leaves a section empty instead of failing the page. `notFound()` shows `app/not-found.tsx`.
 
-| Route | Shows |
+**Bounded URL values.** `parseView` in `lib/view.ts` accepts only known values: `days` of 1, 2, 7 or 30 (default 2); `category` and `source` as plain slugs; `q` cut to 80 characters (`MAX_QUERY`); `page` at most 100 (`MAX_PAGE`); `track` of `upsc` or `engineering`; `mode` of `""`, `1` or `7`. Each distinct query string is a cache entry and, on a miss, a trip to the Worker, Render and Postgres, so anything else is ignored.
+
+### Route map
+
+Access: **public** means anyone; **login** needs the `pp-user` session cookie; **Pro** needs an active Pro membership; **admin** needs an account with the `admin` role and the admin password; **token** means a secret link from an email. Pages marked *noindex* set `robots: { index: false }`.
+
+**News and discovery**
+
+| Route | Purpose | Data | Access |
+|---|---|---|---|
+| `/` | Front page: home, section or search view, chosen by `components/edition.tsx` from `days`, `category`, `source`, `q`, `page`, `track`, `mode`. | `getSources`, `getDigest` (in `views.tsx`), `getIntro`, `getHistory`, funding card | public |
+| `/story/[id]` | One story: summary, why it matters, figures, background, coverage thread, related stories, concepts, share, bookmark, save a sentence, read aloud. Own `generateMetadata`, JSON-LD and Open Graph image. A story with no text of ours is noindex. | `getStory`, `getDigest` (same section, 7 days), `getConcepts` | public |
+| `/editorials` | Editorials by paper. | `getDigest` category `editorial`, 7 days | public |
+| `/funding` | Funding rounds of the week as a table, parsed from headlines by `lib/funding.ts`; other stories listed below. | `getDigest` category `funding`, 7 days | public |
+| `/underreported` | Stories scored 4 or 5 that only one source reported. | `getDigest` 2 days | public |
+| `/numbers` | Figures found in the stories' text by `lib/numbers.ts`. | `getDigest` 7 days, `detail` | public |
+| `/ahead` | Dated events in the next two weeks. | `getAhead` | public |
+| `/concepts` | The glossary. | `getConcepts` | public |
+| `/graph` | Who is in the news, drawn as SVG on the server; `?focus=` picks a name. | `getGraph` | public |
+| `/entity/[name]` | One person, organisation or place; 404 when not in the graph. | `getGraph` | public |
+| `/archive`, `/archive/[day]` | The last 14 edition days (India time), and one day ranked by edition. | none; `getDigest` with `day` | public |
+| `/week` | The week's stories by edition, printable. | `getDigest` 7 days per category | public |
+| `/month`, `/month/[month]` | Monthly compilations, printable. | `getMonths`, `getMonth` per track | public |
+| `/epaper` | Today's edition laid out as a printable newspaper page. | `getDigest` 2 days, `getIntro` | public |
+| `/sources` | The sites read, their robots.txt policy, and the takedown contact. | `getPublicSources` | public |
+
+**Study tools and games**
+
+| Route | Purpose | Data | Access |
+|---|---|---|---|
+| `/quiz` | The five-question quiz of a track (`?track=`, `?day=`), plus replay of missed questions. | `getQuiz`; missed questions in `pp-missed` | public |
+| `/flashcards` | Leitner-box flashcards. | `getCards`; progress in `pp-cards` | public |
+| `/bookmarks` | Stories saved to read later. noindex. | browser only (`pp-bookmarks`) | public |
+| `/notebook` | The notepad of saved sentences and own notes. noindex. | browser; server too for Pro | public, Pro for sync |
+| `/ask` | Ask the news: an answer drawn from matching stories. noindex. | `askNews` action | Pro |
+| `/games` | The hub; shows which games were played today. | `pp-games-done` | public |
+| `/games/wordle` | Five-letter word of the day. | `ANSWERS` in `lib/wordle.ts`, `lib/data/words5.json` | public |
+| `/games/headline` | A word missing from a real recent headline. | `getDigest` 3 days | public |
+| `/games/bee`, `/games/ladder`, `/games/countries` | Spelling Bee, Word ladder, Country guess. | `lib/data/*.json` | public |
+| `/games/who` | Guess the name from headlines with it blanked. | `getGraph` | public |
+
+Each game has one puzzle a day for everyone. The day turns over at midnight UTC (`dayKey` in `lib/wordle.ts`).
+
+**Accounts**
+
+| Route | Purpose | Data | Access |
+|---|---|---|---|
+| `/signup`, `/login` | Username and password forms, and the Google button when `GOOGLE_CLIENT_ID` is set. `/login` also mails a subscriber their manage link. noindex. | `accountSignUp`, `accountLogIn`, `requestManageLink` | public |
+| `/forgot`, `/reset` | Email a reset link; set a new password from it. noindex. | `accountRequestReset`, `accountReset` | public, token |
+| `/recover` | Reset the password with a recovery code. noindex. | `accountRecover` | public |
+| `/verify-email` | Confirm the account's email from the mailed link. noindex. | `accountVerifyEmailLink` | token |
+| `/account` | Overview. `account/layout.tsx` loads the account once (`getAccount` = `React.cache(loadAccount)`) and shows a log-in prompt when signed out. | `loadAccount` | login |
+| `/account/security` | Password, email, Google link, recovery codes, log out everywhere, delete. | `loadAccount` and account actions | login |
+| `/account/pro` | Membership state, renew links, link a membership by Pro link or Razorpay payment id. | `loadAccount`, `linkProMembership` | login |
+| `/account/newsletter` | Manage the daily email of the account's confirmed address. | `loadAccountNewsletter`, `getSubscription` | login |
+
+**Newsletter, teams, Pro and admin**
+
+| Route | Purpose | Data | Access |
+|---|---|---|---|
+| `/manage` | Change reading length, rhythm and topics, or delete the subscriber. noindex. | `getSubscription`, `saveSubscription`, `deleteSubscription` | token |
+| `/confirm`, `/unsubscribe` | One button each (`components/confirm-form.tsx`). noindex. | `confirm`, `unsubscribe` | token |
+| `/teams`, `/teams/stop` | Connect a Slack or Discord channel; stop the posts. | `joinTeam`, `stopTeam` | public; token |
+| `/pro` | Plans and payment links. Prerendered, so the `PRO_*` variables are read at build time. | `lib/site.ts` | public |
+| `/pro/edition` | The printable daily (`?day=`) or weekly (`?scope=week`) edition with the quiz answers. noindex. | `getProStatus(?token=)`, `getDigest`, `getIntro`, `getQuiz` | Pro, token |
+| `/admin` | The admin dashboard. noindex, `no-referrer`. | `loadAnalytics` and the admin actions | admin |
+| `/analytics` | Redirects to `/admin`. | none | |
+| `/contact`, `/privacy`, `/terms` | Static pages. `privacy/page.tsx` must list what the code stores (tables, cookies, browser keys). | none | public |
+
+**Route handlers and metadata files**
+
+| Route | Purpose |
 |---|---|
-| `/` | The front page. The URL carries `days`, `category`, `source`, `q`, `page`, `track`, `mode`; `components/edition.tsx` chooses the home view, a section view or search results. |
-| `/story/[id]` | Headline, summary, why it matters, exam lens, concepts used, related stories, share, save-note, read-aloud, and the button to the publisher. Builds its own title and share tags. |
-| `/quiz`, `/flashcards`, `/notebook` | Study tools. The notebook, flashcards and streak live in `localStorage`; nothing is sent to a server. |
-| `/archive`, `/archive/[day]`, `/week`, `/month`, `/month/[month]`, `/epaper` | Archive of the last 14 days and printable revision pages. |
-| `/funding` | Funding rounds of the last week as a table (company, round, amount, investors, outlets), parsed from headlines. |
-| `/bookmarks` | The stories the reader saved to read later (browser only). |
-| `/underreported`, `/concepts`, `/graph`, `/entity/[name]` | Discovery pages. The graph is drawn as SVG on the server. |
-| `/sources` | Public source list with robots.txt policy and the takedown contact. |
-| `/pro`, `/pro/edition` | Plans (links and prices from build-time environment variables) and the token-gated printable edition. |
-| `/teams`, `/teams/stop`, `/confirm`, `/unsubscribe` | Forms that call server actions; token pages are `noindex`. |
-| `/rss.xml`, `sitemap.ts`, `robots.ts` | Feeds and crawler files. |
+| `/api/suggest?q=` | Search suggestions: entity names and glossary terms with a word starting with `q` (2+ characters, at most 8). From cached `getGraph` and `getConcepts`. `max-age=300`. |
+| `/api/weather` | The reader's city and temperature for the masthead, from Vercel's `x-vercel-ip-*` headers and Open-Meteo (`WEATHER_URL`). Empty locally. `private`, cached 30 minutes. |
+| `/api/widget?n=&category=` | Top stories (1 to 10) for `public/widget.js` and `extension/`. CORS open (`*`). |
+| `/auth/google`, `/auth/google/callback` | Google sign-in with state and PKCE in short-lived `pp-g-*` cookies. The callback posts the code to the API's `/account/google`. `?link=1` ties Google to the logged-in account. |
+| `/rss.xml` | The latest 30 stories (2 days), `?category=` optional. Items link to story pages. |
+| `sitemap.ts`, `robots.ts`, `manifest.ts` | Sitemap (fixed pages, last week's stories, months, top 100 entities), robots rules (personal and token pages and `/*?q=` disallowed), web app manifest. |
+| `opengraph-image.png`, `graph/opengraph-image.tsx`, `story/[id]/opengraph-image.tsx` | Share images; the story one is drawn per story. |
 
-**Server actions** (`web/app/actions.ts`) post to the API with a 10 second timeout and `no-store`. `subscribe` has a honeypot field. Confirm and unsubscribe are button presses in `components/confirm-form.tsx`.
+### Server actions (`web/app/actions.ts`)
 
-**Components.** Server components render the pages (`edition.tsx`, `views.tsx`, `article.tsx`, `briefing.tsx`, `discover.tsx`, `exam-lens.tsx`, `graph-svg.tsx`, `site.tsx` for the masthead, section bar and footer). Client components handle interaction (`more-menu`, `theme-toggle`, `primary-nav`, `subscribe-form`, `quiz-player`, `flashcards`, `notebook`, `save-note`, `read-aloud`, `streak`, `revise`, `print-button`). The "More" menu sits outside the scrolling section list so its panel is not clipped, and closes on Escape, an outside click or following a link.
+Every function in `actions.ts` runs on Vercel and calls the Go API with `cache: "no-store"`. The helpers differ in timeout and auth:
 
-**Theming.** Colours, spacing, type sizes, radii and shadows are CSS custom properties in `app/globals.css`. The page opens in dark (`<html data-theme="dark">` in `layout.tsx`, whatever the system prefers); light, a cream newspaper palette, applies only for a reader who chose it with the switch. The dark tokens appear twice (once under the media query guarded by `:root:not([data-theme="light"])`, once under `:root[data-theme="dark"]`) and the two copies must be kept in step. An inline script in `layout.tsx` switches to light before first paint when `localStorage["pp-theme"]` is `light`, so a reader who chose light sees no flash. Fonts come from `next/font`. Print stylesheets force the light palette.
+- `post()` (public forms): 45 seconds, because the free Render API can take 15 to 30 seconds to wake. Each action shows the API's own error text only for the 4xx answers it expects (such as 400 and 429); anything else gets a generic message. 5xx, 404 and 405 answers are logged.
+- `accountCall()` (sign-up, log-in, recover, reset): 50 seconds, then sets the `pp-user` cookie from the answer.
+- `accountPost()`, `proFetch()`, `loadAccount()`: 15 seconds, with `Authorization: Bearer <pp-user>`.
+- `adminFetch()`: 15 seconds, with `Authorization: Bearer <pp-admin>`. A 401 or 403 shows the sign-in form again.
 
-**Front-page balance.** `web/lib/balance.ts` estimates the pixel height of each card type (`heightLeft`, `heightRank`, `heightLatest`, `heightRow`, `heightMain`) and `fill` takes stories until a column's budget is used, so the three columns end level. These estimates must stay in step with the CSS of the cards.
+`app/layout.tsx` sets `maxDuration = 60` so actions can outlast a cold start.
 
-**Browser storage keys:** `pp-theme` (theme), `pp-notebook` (saved sentences, at most 300), `pp-bookmarks` (stories saved to read later, at most 300), `pp-read` (the text size and column width of the story page), `pp-cards` (flashcard boxes; gaps of 0, 1, 3, 7, 14 and 30 days; a wrong answer is due again in 10 minutes), `pp-streak` (date and count), `pp-missed` (wrong quiz questions, at most 30). All reads and writes are wrapped so private browsing cannot break the page.
+| Action | Go API call |
+|---|---|
+| `subscribe` | `POST /subscribe` (honeypot field `website`; `source` from `pp-src`) |
+| `requestManageLink`, `saveSubscription`, `deleteSubscription` | `POST /subscription/link`, `/subscription`, `/subscription/delete` |
+| `confirm`, `unsubscribe` | `POST /confirm`, `/unsubscribe` |
+| `joinTeam`, `stopTeam` | `POST /teams`, `/teams/stop` |
+| `accountSignUp`, `accountLogIn`, `accountRecover`, `accountReset` | `POST /account/signup`, `/account/login`, `/account/recover`, `/account/reset` |
+| `accountRequestReset` | `POST /account/reset-request` |
+| `accountVerifyEmailLink`, `accountResendVerify` | `POST /account/email/verify`, `/account/email/resend` |
+| `accountLogOut`, `accountLogOutEverywhere` | `POST /account/logout`, `/account/logout-all` |
+| `loadAccount`, `loadAccountNewsletter` | `GET /account/me`, `/account/newsletter` |
+| `subscribeMyEmail` | `POST /subscribe` with the account's confirmed email and `source: "account"` |
+| `linkProMembership`, `accountChangePassword`, `accountSetEmail`, `accountNewCodes`, `accountDeleteAccount` | `POST /account/pro`, `/account/password`, `/account/email`, `/account/codes`, `/account/delete` |
+| `accountSyncLoad`, `accountSyncSave` | `GET`, `PUT /account/sync` |
+| `proNotesLoad`, `proNoteSave`, `proNoteDelete`, `proNotesImport` | `GET /pro/notes`, `PUT /pro/notes/{id}`, `DELETE /pro/notes[/{id}]`, `POST /pro/notes/import` |
+| `askNews` | `POST /ask` (question cut to 300 characters) |
+| `adminSignIn`, `adminSignOut` | `POST /admin/login` (account session plus admin password), `/admin/logout` |
+| `loadAnalytics`, `loadContent` | `GET /analytics?days=`, `/admin/content?days=` |
+| `loadSubscribers`, `removeSubscriber` | `GET /admin/subscribers?q&page`, `DELETE /admin/subscribers/{id}` |
+| `loadPro`, `grantPro`, `revokePro` | `GET /admin/pro?q&page`, `POST /admin/pro`, `/admin/pro/revoke` |
+| `readFlashCodes`, `acknowledgeCodes` | none: read and delete the `pp-flash-codes` cookie |
 
-**Pictures** are plain `<img>` elements pointing at `/img/{id}`, not `next/image`. Cards show a tile with the site name underneath, so a missing or failing picture leaves a tile, not an empty space. Pictures keep their natural proportions.
+### Accounts, sessions and sync
 
-**Safety rule for the old static page and the new site alike:** never put feed data into HTML as raw markup. The legacy `index.html` builds the DOM with `textContent` only and passes every link through `safeURL`; the Next.js site relies on React escaping and `safeURL` for links.
+**Cookies** (all httpOnly, `sameSite=lax`, `secure` in production; scripts on the page never see them):
+
+| Cookie | Set by | Holds |
+|---|---|---|
+| `pp-user` | `accountCall`, the Google callback (`lib/user-session.ts`) | The account session, expiry from the API (30 days when it sends none). |
+| `pp-admin` | `adminSignIn` | The admin session. |
+| `pp-flash-codes` | Google callback | Recovery codes of a new Google account, until `/account` shows them (an hour at most). |
+| `pp-g-state`, `pp-g-verifier`, `pp-g-link` | `/auth/google` | OAuth state and PKCE verifier, path `/auth/google`. |
+
+**What the browser remembers about the account** is not secret. `pp-account` is the username the bar shows; it is what client components read to decide a reader is logged in. `pp-sync` is `"1"` when the notepad syncs (a Pro account). `pp-admin-hint` shows the `/admin` link; `/admin` checks for real. Logging out, logging out everywhere or deleting the account calls `forgetAccount()` (`components/account-forms.tsx`), which clears these and calls `forgetSynced()`.
+
+**Account sync** (free accounts) keeps bookmarks, flashcard progress, the streak and missed quiz questions in step across devices. The pages only read and write localStorage. `components/sync-account.tsx`, rendered once in the layout, does the syncing for a logged-in reader:
+
+- on load;
+- 2 seconds after one of the four keys changes, when `needsSync(user)` says this device holds something the account may not;
+- when the tab regains focus, if `needsSync` is true or more than 5 minutes passed since the last round (commit `9566005`).
+
+`syncAccount` in `lib/account-sync.ts` runs one round at a time and folds calls made meanwhile into one more round. The rules are pure functions in `lib/account-sync-core.ts` (tested):
+
+- A device that has not synced under this username (`pp-sync-user` differs) sends every non-empty kind with `mode: "merge"`, so nothing saved before logging in is lost.
+- After that, kinds whose hash differs from the one stored in `pp-sync-base` are sent with `mode: "replace"`.
+- With nothing changed, it only reads (`GET /account/sync`).
+- The answer is written back to localStorage, except for a kind that changed while the request was out. A kind the API does not send is left alone. A failed request is retried at the next change or focus.
+
+**Notepad sync** (Pro) is separate, in `lib/notebook-sync.ts`. `components/notebook.tsx` calls `loadAccount()` when the notepad opens:
+
+- Active Pro: `syncNotebook` uploads the local notes (in batches of 400) the first time under this account (`pp-pro-synced`) or after a failed push (`pp-pro-dirty`), then replaces the local list with the server's.
+- Lapsed Pro: `pullNotebook` merges the server's notes into the local list, the server winning, and uploads nothing.
+- Each edit then goes out at once with `pushSave` (one note) or `pushDelete` (one id, or all when empty). A failed `pushSave` sets `pp-pro-dirty` and the page says the change is saved on this device only. `components/save-note.tsx` on story pages does the same when `pp-sync` is `"1"`.
+
+### Where reader state lives
+
+All localStorage access goes through `lib/local.ts` (`readLocal`, `writeLocal`, `subscribeLocal`), which swallows storage errors and notifies subscribers, so components use `useSyncExternalStore`.
+
+| Feature | Key | Limit or shape | Leaves the browser |
+|---|---|---|---|
+| Theme | `pp-theme` | `"light"` or unset | no |
+| Story text size and width | `pp-read` | `{s, w}` | no |
+| Bookmarks | `pp-bookmarks` | 300 | account sync |
+| Flashcards | `pp-cards` | `{id: {box, due}}`; gaps 0, 1, 3, 7, 14, 30 days; a miss is due in 10 minutes | account sync |
+| Streak | `pp-streak` | `"date|count"` | account sync |
+| Missed quiz questions | `pp-missed` | 30 | account sync |
+| Notepad | `pp-notebook` | 300 free, 10,000 Pro | Pro only |
+| Games | `pp-wordle`, `pp-headline` (and `-stats`), `pp-bee`, `pp-ladder`, `pp-countries`, `pp-who`, `pp-games-done` | one puzzle id plus guesses | no |
+| Masthead weather | `pp-weather` | fresh for 30 minutes | no |
+| Sync bookkeeping | `pp-account`, `pp-sync`, `pp-admin-hint`, `pp-sync-user`, `pp-sync-base`, `pp-pro-synced`, `pp-pro-dirty` | | no |
+
+sessionStorage holds `pp-src` (the `utm_source` or `ref` tag of the arrival link, sent with a signup) and `pp-streak-shown` (the streak toast shows once per browser session).
+
+### Admin and analytics
+
+**Signing in is two steps.** The reader logs in to an account whose username is in the API's `ADMIN_USERNAMES`, then enters the API's `ADMIN_PASSWORD` on `/admin`. `adminSignIn` sends both (the account session as the bearer token) to `POST /admin/login` and keeps the returned session in `pp-admin`. Both variables live on the API, not on Vercel.
+
+**The dashboard** (`components/admin-dashboard.tsx`, `admin-tabs.tsx`) has five tabs. The first load comes from the server; every later read is a server action that reads the cookie, so no secret is in the page.
+
+| Tab | Source |
+|---|---|
+| Audience | `GET /analytics?days=`: subscriber counts, modes, topics, daily signups and sends, signups by `source` tag. Counts only, no addresses. |
+| Content | `GET /admin/content?days=`: articles per day, work waiting, categories, sources, crawls, database size, source health. |
+| Emails | The same analytics data, shown as sends. |
+| Subscribers | `GET /admin/subscribers`, with delete. |
+| Pro | `GET /admin/pro`: members, payments that matched no plan, the audit log; grant and revoke. |
+
+**Page counts** come from Cloudflare Web Analytics. `app/layout.tsx` loads its beacon only when `CF_ANALYTICS_TOKEN` is set. It sets no cookies.
+
+### Environment variables
+
+| Variable | Read in | Purpose |
+|---|---|---|
+| `API_BASE_URL` | `lib/api.ts` | The Worker (or a local `crawlerx`). Required in production. |
+| `SITE_URL` | `lib/site.ts` | Canonical address for share links, sitemap, RSS, metadata. Default `https://www.postpaper.in`. |
+| `CONTACT_EMAIL` | `lib/site.ts` | Takedown and support address. |
+| `PRO_MONTHLY_URL`, `PRO_MONTHLY_PRICE`, `PRO_QUARTERLY_URL`, `PRO_QUARTERLY_PRICE` | `lib/site.ts` | Razorpay payment links and price labels. A plan without a link is not offered. Amounts must match `PRO_PLANS` on the API. |
+| `GOOGLE_CLIENT_ID` | `/auth/google`, `/login`, `/signup`, `/account/security` | Public OAuth client id; without it the Google button is hidden. |
+| `CF_ANALYTICS_TOKEN` | `app/layout.tsx` | Cloudflare Web Analytics beacon. |
+| `SPONSOR_TEXT`, `SPONSOR_URL`, `SPONSOR_LABEL` | `components/sponsor.tsx` | One labelled sponsor line above the footer. |
+| `WEATHER_URL` | `app/api/weather/route.ts` | Forecast endpoint; default Open-Meteo. Not in `.env.example`. |
+
+`web/.env.example` lists the rest. Values used by prerendered pages (such as `/pro`) are fixed at build time, so redeploy after changing them.
+
+### Conventions
+
+- **Pictures** are plain `<img>` elements (with `eslint-disable-next-line @next/next/no-img-element`) pointing at the API's `/img/{id}` through `imageSrc`. Do not use `next/image`: Vercel would fetch and re-optimise every picture. A card without a working picture shows a site tile.
+- **Links from feed data** pass through `safeURL` (`lib/safe.ts`, re-exported by `lib/api.ts`), which allows only absolute http(s) URLs. It lives in its own file so client components can import it without pulling in the server fetches.
+- **No raw HTML from feed data.** Text is rendered as escaped React text. The only `dangerouslySetInnerHTML` uses are the theme script and JSON-LD in `layout.tsx` and the story page, and the JSON is escaped with `.replace(/</g, "\\u003c")`.
+- **State lives in the URL.** The front page reads `days`, `category`, `source`, `q`, `page` (the same parameters the API and the Worker accept) plus `track` and `mode`. Build links with `hrefFor` in `lib/view.ts`, which drops default values so one view has one URL and one cache entry.
+- **Tracks** in `lib/view.ts` (`TRACKS`) must match `internal/track` in Go.
+- **Theming.** Tokens are CSS custom properties in `app/globals.css`. The page opens dark (`<html data-theme="dark">`); an inline script in `layout.tsx` switches to light before first paint when `pp-theme` is `light`. The dark tokens appear twice (under the media query guarded by `:root:not([data-theme="light"])` and under `:root[data-theme="dark"]`); keep both copies in step. Fonts are self-hosted by `next/font` (Inter, Newsreader, Montserrat).
+- **Pages.** Pages export `metadata`, usually with a title of the form `"Name · Postpaper"`, and wrap their content in `<main id="view">` (the skip link targets `#view`). Token and personal pages set `robots: { index: false }`; most are also disallowed in `robots.ts`.
+- **Menus.** The "More" menu and the footer read `lib/menu.ts`; the games hub and the Play menu read `lib/game-list.ts`. Add a page there once.
+- **Plain, testable logic** goes in `lib/` with no `@/` imports and relative imports ending in `.ts`, so `node --experimental-strip-types` can run its test.
+
+### How to add a page
+
+1. Create `app/<path>/page.tsx`. Export `metadata`.
+2. If it reads the API, the clock, cookies or `searchParams`, put that part in an async component that starts with `await connection()` and wrap it in `<Suspense>` (see the request-time rule above).
+3. Read data through a fetcher in `lib/api.ts`. Add a new fetcher there rather than calling `fetch` in the page, so the read is cached. If the Worker should answer it, change `edge/worker.js` and `scripts/build-snapshot.sh` to match the exact query string.
+4. Anything that writes goes through a server action in `app/actions.ts` with `no-store` and a timeout.
+5. Add the link to `lib/menu.ts` (or `lib/game-list.ts`), the path to `sitemap.ts` if it should be indexed, or to `robots.ts` if it must not be.
+6. If it stores something in the browser, use `lib/local.ts` and add the key to `app/privacy/page.tsx`.
+
+### Running, linting and testing
+
+```sh
+cd web
+cp .env.example .env.local     # set API_BASE_URL (a local crawlerx listens on :8080)
+npm install
+npm run dev                    # http://localhost:3000
+npm run lint                   # eslint with eslint-config-next (core-web-vitals, typescript)
+npx tsc --noEmit
+npm test                       # plain Node assert scripts: lib/*.test.ts
+npm run build
+```
+
+`npm test` runs twelve `lib/*.test.ts` files one after another with `node --experimental-strip-types` (no framework; Node 22.6 or newer). They cover the pure logic: account sync rules, bookmarks, notebook, URL parsing, the games, funding parsing, numbers, the decoder, story grouping and the weather cache. There are no component or end-to-end tests. No GitHub workflow runs the web checks; Vercel runs `next build` when it deploys.
 
 ## 33. The Cloudflare Worker (`edge/`)
 

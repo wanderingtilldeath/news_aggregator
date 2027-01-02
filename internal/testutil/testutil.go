@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/wanderingtilldeath/news-aggregator/internal/db"
@@ -33,6 +34,9 @@ func PostgresWithURL(t *testing.T) (*pgxpool.Pool, string) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
+	}
+	if !IsLocalURL(url) {
+		t.Fatal("TEST_DATABASE_URL must point at a local, disposable Postgres (host localhost, 127.0.0.1, ::1, postgres or a unix socket): the tests create and drop schemas")
 	}
 
 	ctx := context.Background()
@@ -75,8 +79,18 @@ func PostgresWithURL(t *testing.T) (*pgxpool.Pool, string) {
 	return pool, url + sep + "search_path=" + schema
 }
 
-// IsLocalURL reports whether a database URL points at this machine; tests
-// that create and drop schemas refuse to run elsewhere.
+// IsLocalURL reports whether a database URL or keyword string points at this machine or at the compose service named
+// postgres; tests that create and drop schemas refuse to run elsewhere. It reads the parsed host, so "localhost" in a
+// password or a host such as postgres.example.com does not count.
 func IsLocalURL(url string) bool {
-	return strings.Contains(url, "localhost") || strings.Contains(url, "127.0.0.1") || strings.Contains(url, "@postgres")
+	cfg, err := pgx.ParseConfig(url)
+	if err != nil {
+		return false
+	}
+	switch h := cfg.Host; {
+	case h == "localhost", h == "127.0.0.1", h == "::1", h == "postgres", strings.HasPrefix(h, "/"):
+		return true
+	}
+
+	return false
 }

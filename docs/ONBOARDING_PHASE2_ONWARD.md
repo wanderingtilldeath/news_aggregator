@@ -658,7 +658,7 @@ For each: problem, implementation, why it works, trade-off, possible improvement
 
 Ordered by value. **Confirmed** means the code does what is described. Whether it is a defect is stated separately. Nothing here has been fixed.
 
-### F1. `IsLocalURL` is never called (Medium, confirmed)
+### F1. `IsLocalURL` is never called (Medium, confirmed; fixed on 2027-01-02: `PostgresWithURL` calls it, test `TestIsLocalURLReadsTheHost`)
 
 | Field | Detail |
 | --- | --- |
@@ -727,7 +727,7 @@ Lines 113, 114, 129 and 130 each construct a mail sender with the same arguments
 
 | Claim | Reality |
 | --- | --- |
-| `CLAUDE.md`: tests refuse non-local URLs | Not enforced (F1). Fixed in `CLAUDE.md` on 2027-01-02; the code gap remains. |
+| `CLAUDE.md`: tests refuse non-local URLs | Not enforced (F1). Fixed in the code on 2027-01-02. |
 | `README.md`: "40+" sources, diagram says 43 | Fixed on 2027-01-02: 57 entries |
 | `CLAUDE.md`: front page is a static HTML file | Fixed on 2027-01-02: the Next.js app in `web/` is the public front end |
 

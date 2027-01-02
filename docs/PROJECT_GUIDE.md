@@ -761,7 +761,7 @@ clock = clock.Add(250 * time.Millisecond)
 
 **Contract tests.** One test function takes the interface and is run against both implementations, so `Memory` and `Postgres` cannot drift.
 
-**A real database per test.** `internal/testutil.Postgres(t)` creates a fresh schema named `t_<nanoseconds>`, runs the migrations in it, and drops it when the test ends. If `TEST_DATABASE_URL` is not set, the test is skipped. Tests that create and drop schemas refuse a URL that is not local (`IsLocalURL`: localhost, 127.0.0.1 or host `postgres`).
+**A real database per test.** `internal/testutil.Postgres(t)` creates a fresh schema named `t_<nanoseconds>`, runs the migrations in it, and drops it when the test ends. If `TEST_DATABASE_URL` is not set, the test is skipped. `PostgresWithURL` fails the test when the URL's parsed host is not local (`IsLocalURL`: localhost, 127.0.0.1, ::1, host `postgres` or a unix socket), so the suite cannot create and drop schemas on a real database.
 
 **HTTP tests.** `net/http/httptest` starts a real server on a random port (`httptest.NewServer`) or records a handler's reply in memory (`httptest.NewRecorder`).
 
@@ -1451,7 +1451,7 @@ Access: **public** means anyone; **login** needs the `pp-user` session cookie; *
 | `/ask` | Ask the news: an answer drawn from matching stories. noindex. | `askNews` action | Pro |
 | `/games` | The hub; shows which games were played today. | `pp-games-done` | public |
 | `/games/wordle` | Five-letter word of the day. | `ANSWERS` in `lib/wordle.ts`, `lib/data/words5.json` | public |
-| `/games/headline` | A word missing from a real recent headline. | `getDigest` 3 days | public |
+| `/games/headline` | A word missing from a real recent headline. | `getDigest` 2 days (from the snapshot) | public |
 | `/games/bee`, `/games/ladder`, `/games/countries` | Spelling Bee, Word ladder, Country guess. | `lib/data/*.json` | public |
 | `/games/who` | Guess the name from headlines with it blanked. | `getGraph` | public |
 

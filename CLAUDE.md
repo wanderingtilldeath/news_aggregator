@@ -21,7 +21,7 @@ go run ./cmd/crawlerx -sources sources.json -run-on-start   # daily digest run n
 go run ./cmd/checksource https://example.com/blog/          # vet a site before adding it to sources.json
 ```
 
-- `TEST_DATABASE_URL` must point at a **disposable** Postgres. `internal/testutil` creates one schema per test and drops it. Nothing stops you from pointing it at a remote database: `testutil.IsLocalURL` (localhost, 127.0.0.1 or host `postgres`) exists but is not called anywhere, so check the URL yourself.
+- `TEST_DATABASE_URL` must point at a **disposable** Postgres. `internal/testutil` creates one schema per test and drops it. `testutil.PostgresWithURL` refuses (fails the test) when the parsed host is not local (`IsLocalURL`: localhost, 127.0.0.1, ::1, host `postgres` or a unix socket).
 - `-p 1` matters: integration packages share one database.
 - `internal/e2e` spawns `crawlerx` as a subprocess (`kill -9` and SIGTERM tests). `TestSIGTERMReleasesLeasesAndExitsCleanly` already fails on a clean checkout; it is not caused by new changes.
 - Migrations (`internal/db/migrations`, goose) and the web pages (`internal/api/static`) are embedded in the binary. Use a direct Neon connection string (no `-pooler`): the pgx statement cache and goose's advisory lock break behind transaction pooling.

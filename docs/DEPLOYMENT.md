@@ -12,7 +12,7 @@ No secret values appear in this file. Where a secret is needed, the name and whe
 > **Current state (checked against the code on 2027-01-02).** Much of this file records the first deployment. Where it disagrees with the points below, the points below are right. `.github/workflows/crawl.yml` and `edge/wrangler.toml` are the source of truth.
 >
 > - **Sources:** 57 entries in `sources.json`. The job sets `MAX_SITES=60`.
-> - **Schedule:** GitHub cron `30 0,6,12,18 * * *` in UTC, which is 06:00, 12:00, 18:00 and 00:00 IST. (The comment in `crawl.yml` says 11:30, 17:30 and 23:30. That is wrong.) The Worker also has a cron, `45 0 * * *` (06:15 IST). It starts the workflow through GitHub's API with `send_mail=true`, because GitHub's own schedule can start late. That run sends the daily mail (held until 07:00 IST) and the channel posts.
+> - **Schedule:** GitHub cron `30 0,6,12,18 * * *` in UTC, which is 06:00, 12:00, 18:00 and 00:00 IST. The Worker also has a cron, `45 0 * * *` (06:15 IST). It starts the workflow through GitHub's API with `send_mail=true`, because GitHub's own schedule can start late. That run sends the daily mail (held until 07:00 IST) and the channel posts.
 > - **Job:** `timeout-minutes: 75`, `TIMEZONE=Asia/Kolkata`, `SUMMARY_PROVIDER` defaults to `auto`, `CRAWL_TIMEOUT=30m`, `LLM_BUDGET=12m`. It uses the `Production` environment, which holds the Gemini, Brevo and Telegram secrets. Steps after the crawl: check the run (fails on rejected model credentials or fewer than `MIN_NEW_ARTICLES`, default 20, new articles in 24 h), prune, test the Worker, publish the snapshot, warm the caches, email the digest.
 > - **Front end:** the public site is the Next.js app in `web/`, deployed on **Vercel** (`https://www.postpaper.in`). It renders on the server and calls the Worker (`API_BASE_URL`). The Vercel notes in sections 3 and 11 are about an older, deleted React project. The static page in `internal/api/static/` is still served by the Go API.
 > - **Worker caching:** Workers Cache is on (`[cache] enabled = true`). Proxied origin answers keep the origin's browser `Cache-Control` and get `s-maxage`: stories 6 h, digest and other reads 1 h, `/img` 24 h. Origin errors get `no-store`. With the cache on, static asset requests count as Worker requests (Free plan: 100,000 a day).
@@ -381,7 +381,7 @@ Static assets on the free plan: up to 20,000 files per version, 25 MiB per file;
 - **Large images** (over 700 KB) show the site tile on the snapshot path.
 - **Snapshot freshness:** the data changes only when the workflow runs. If a run fails, the previous snapshot stays live.
 - **Unverified figures:** vendor free-tier numbers other than those cited from Cloudflare's docs came from secondary sources; the Gemini default model name is unconfirmed; the pooled Neon endpoint was not tried.
-- **Small cleanups not done:** `testutil.IsLocalURL` is unused (its comment says schema-dropping tests refuse non-local databases, but nothing enforces it); `docs/INFRA_FEATURES_INTERVIEW.md` describes the removed Docker/Redis/Prometheus setup and may be stale.
+- **Small cleanups not done:** `docs/INFRA_FEATURES_INTERVIEW.md` describes the removed Docker/Redis/Prometheus setup and may be stale.
 - **Not deployed yet:** verity and docs-rag-ingest (planned one at a time); gatekeeper was dropped.
 
 ---

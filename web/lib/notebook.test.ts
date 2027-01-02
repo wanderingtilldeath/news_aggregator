@@ -1,6 +1,6 @@
 // Run with: npm test (plain Node, no framework).
 import assert from "node:assert/strict";
-import { MAX_NOTES, MAX_TEXT, OWN_STORY, PRO_MAX_NOTES, allTags, cleanTag, edited, filterNotes, noteId, ownNote, parseNotes, parseTags, toMarkdown, toggled, tokenFromInput, type Note } from "./notebook.ts";
+import { MAX_NOTES, MAX_TEXT, OWN_STORY, PRO_MAX_NOTES, allTags, cleanTag, edited, filterNotes, noteId, ownNote, parseNotes, parseTags, toMarkdown, toggled, tokenFromInput, uploadsLocal, type Note } from "./notebook.ts";
 
 const note = (id: string, extra: Partial<Note> = {}): Note => ({ id, text: `Sentence ${id}`, story: "s1", title: "Budget story", at: 1, ...extra });
 
@@ -96,3 +96,11 @@ assert.match(mdOwn, /## My own notes\n\n- Revise the repo rate and inflation/);
 assert.ok(!mdOwn.includes("/story/own"), "no link for the own-notes heading");
 
 console.log("notebook: all checks passed");
+
+// A Pro sync uploads notes saved before any account synced here, or this account's unsent changes, but never notes
+// last synced under another account (a shared device).
+assert.equal(uploadsLocal("", false, "asha"), true);
+assert.equal(uploadsLocal("asha", true, "asha"), true);
+assert.equal(uploadsLocal("asha", false, "asha"), false);
+assert.equal(uploadsLocal("ravi", false, "asha"), false);
+assert.equal(uploadsLocal("ravi", true, "asha"), false);

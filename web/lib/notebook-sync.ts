@@ -5,7 +5,7 @@
 // sync uploads what the server is missing before it pulls.
 import { proNoteDelete, proNoteSave, proNotesImport, proNotesLoad, type ProResult } from "@/app/actions";
 import { readLocal, writeLocal } from "@/lib/local";
-import { NOTEBOOK_KEY, PRO_DIRTY_KEY, PRO_SYNCED_KEY, parseNotes, type Note } from "@/lib/notebook";
+import { NOTEBOOK_KEY, PRO_DIRTY_KEY, PRO_SYNCED_KEY, parseNotes, uploadsLocal, type Note } from "@/lib/notebook";
 
 // A sentence the reader can read, for why something was not synced.
 function reason(res: Extract<ProResult<unknown>, { ok: false }>): string {
@@ -33,7 +33,7 @@ export async function pushDelete(id: string): Promise<string> {
 // syncNotebook uploads what this browser holds and the server lacks (the first time under this account, or after a
 // failed push), then replaces the browser's copy with the server's list. It returns "" on success, else why not.
 export async function syncNotebook(account: string): Promise<string> {
-  if (readLocal(PRO_SYNCED_KEY) !== account || readLocal(PRO_DIRTY_KEY) === "1") {
+  if (uploadsLocal(readLocal(PRO_SYNCED_KEY), readLocal(PRO_DIRTY_KEY) === "1", account)) {
     const local = parseNotes(readLocal(NOTEBOOK_KEY));
     for (let i = 0; i < local.length; i += 400) {
       const res = await proNotesImport(local.slice(i, i + 400));

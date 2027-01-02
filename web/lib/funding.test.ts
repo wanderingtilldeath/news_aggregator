@@ -38,7 +38,19 @@ for (const title of [
   "Ribbit Capital sells Rs 1,905 Cr stake in Groww through block deal",
   "Acme acquires Beta for $50 Mn",
   "Q3 2026 global startup funding hit $97B as AI rounds grow",
+  // A raise verb that is a plain word, with no money or funding after it.
+  "Exclusive: Nikhil Kamath never approached Goa govt for startup city land — sources | Why acquiring 2,000 acres is tough | Company Business News",
+  "Cyberattacks On Banks, NFBCs Surge 112% YoY In 2026",
+  "Jio Allianz Gets IRDAI Nod To Enter India’s General Insurance Market",
+  "SEBI raises concerns over SME IPO pricing",
 ]) assert.equal(parseRound(story("x", title)), null, title);
+
+// The summary's amount does not make a round of a headline without a funding signal.
+assert.equal(parseRound(story("10", "Cyberattacks On Banks, NFBCs Surge 112% YoY In 2026", "inc42.com", { why: "Losses reached Rs 4,190 Cr." })), null);
+
+// A round with no amount in the headline is still a round when it says so.
+for (const title of ["Acme bags undisclosed funding from Beta Ventures", "Acme raises seed round led by Beta", "Acme gets investment from Beta Capital"])
+  assert.equal(parseRound(story("y", title))?.company, "Acme", title);
 
 // Money: a number with no unit, or a valuation, is not an amount.
 assert.equal(parseRound(story("8", "Acme raises $5 from friends"))?.amount, null);

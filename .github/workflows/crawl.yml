@@ -7,7 +7,7 @@ name: crawl
 # only changes when this job runs.
 on:
   schedule:
-    - cron: "30 0,6,12,18 * * *" # 06:00, 11:30, 17:30, 23:30 IST
+    - cron: "30 0,6,12,18 * * *" # UTC: 06:00, 12:00, 18:00, 00:00 IST
   workflow_dispatch:
     inputs:
       send_mail:

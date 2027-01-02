@@ -31,6 +31,10 @@ const AMOUNT = /(US\$|\$|USD|₹|Rs\.?|INR|€|EUR|£|GBP)\s?(\d[\d,]*(?:\.\d+)?
 
 const RAISE = /\b(raises?|raised|bags?|bagged|secures?|secured|lands?|landed|gets|nabs|closes|closed|picks? up|mops? up|garners?|receives?|scores?|snags?|banks|pockets|infuses?|infused)\b/i;
 
+// After the verb, a round names money or funding. The verbs are also plain words ("Cyberattacks On Banks ...",
+// "... startup city land", "Jio Allianz Gets IRDAI Nod"), so a headline without this signal is not a round.
+const FUNDING_SIGNAL = /(?:US\$|\$|₹|€|£|\b(?:Rs\.?|USD|INR|EUR|GBP))\s?\d|\b(?:funding|funds?|round|investment|capital|undisclosed|debt|seed|series [a-k]|angel|grant|pre-ipo)\b/i;
+
 const STAGE = /\b(pre-?seed|seed|pre-?series [a-k]|series [a-k]\+?|bridge|angel|growth|venture debt|grant)\b/i;
 
 // Millions of the amount's currency: 1 crore is 10 million, 1 lakh is 0.1 million.
@@ -112,6 +116,7 @@ export function parseRound(it: Pick<Item, "id" | "title" | "why" | "summary" | "
   const verb = RAISE.exec(title);
   // "Felicis leads $7.5M bet on Unsiloed AI": the investor comes first.
   const led = /^(.+?)\s+(?:leads|co-leads|backs)\b(.*)$/i.exec(title);
+  if (!FUNDING_SIGNAL.test(verb ? title.slice(verb.index) : led ? led[2] : "")) return null;
   if (verb) {
     company = companyBefore(title.slice(0, verb.index));
   } else if (led) {

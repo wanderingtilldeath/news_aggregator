@@ -26,6 +26,13 @@ export const ADMIN_HINT_KEY = "pp-admin-hint";
 export const PRO_SYNCED_KEY = "pp-pro-synced";
 export const PRO_DIRTY_KEY = "pp-pro-dirty";
 
+// uploadsLocal says whether a Pro sync should upload this browser's notes: notes saved before any account synced here
+// (once), or this account's own changes that failed to send. Notes last synced under another account are that
+// account's and are never uploaded into this one (a shared device).
+export function uploadsLocal(syncedUnder: string, dirty: boolean, account: string): boolean {
+  return syncedUnder === "" || (syncedUnder === account && dirty);
+}
+
 export function parseNotes(raw: string): Note[] {
   try {
     const list = JSON.parse(raw || "[]");

@@ -4,14 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { acknowledgeCodes, accountChangePassword, accountDeleteAccount, accountLogIn, accountLogOut, accountLogOutEverywhere, accountNewCodes, accountRecover, accountRequestReset, accountReset, accountResendVerify, accountSetEmail, accountSignUp, accountVerifyEmailLink, linkProMembership, type AccountState, type CodesState, type FormState } from "@/app/actions";
-import { ACCOUNT_KEY, ADMIN_HINT_KEY, SYNC_KEY } from "@/lib/notebook";
+import { ACCOUNT_KEY, ADMIN_HINT_KEY, NOTEBOOK_KEY, PRO_DIRTY_KEY, PRO_SYNCED_KEY, SYNC_KEY } from "@/lib/notebook";
 import { forgetSynced } from "@/lib/account-sync";
-import { writeLocal } from "@/lib/local";
+import { readLocal, writeLocal } from "@/lib/local";
 import ShowPassword from "./show-password";
 
 // What this browser remembers about who is logged in: the name for the bar, the notepad sync flag and the admin hint.
 export function forgetAccount() {
   forgetSynced();
+  // Notes synced under an account live on the server, so a shared device must not keep them (the next Pro account to
+  // log in would upload them). A free notebook that never synced stays.
+  if (readLocal(PRO_SYNCED_KEY)) {
+    writeLocal(NOTEBOOK_KEY, "");
+    writeLocal(PRO_SYNCED_KEY, "");
+    writeLocal(PRO_DIRTY_KEY, "");
+  }
   writeLocal(ACCOUNT_KEY, "");
   writeLocal(SYNC_KEY, "");
   writeLocal(ADMIN_HINT_KEY, "");

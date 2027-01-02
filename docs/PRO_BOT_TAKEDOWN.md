@@ -8,7 +8,7 @@ A publisher asks you to stop (the contact address is `CONTACT_EMAIL` on the web 
 
 1. Add the host to the GitHub repository variable `BLOCKED_HOSTS` (comma separated, for example `www.example.com`). With or without `www.` both work.
 2. Run the `crawl` workflow, or wait for the next scheduled run. It skips the site, deletes its stored pages in the "Prune old rows" step, and builds a snapshot without it, so its stories and its row on `/sources` disappear.
-3. Also set `BLOCKED_HOSTS` on Render if that service runs the daily job. To remove the stories at once, run the same `DELETE` against the database by hand.
+3. Also set `BLOCKED_HOSTS` on Render if that service runs the daily job. To remove the stories at once, run `go run ./cmd/takedown` by hand with `DATABASE_URL` and `BLOCKED_HOSTS` set. It deletes the stored pages and also the site's stories in the monthly compilations, which a bare `DELETE` on `pages` would leave behind.
 
 ## Pro with Razorpay
 
@@ -54,7 +54,7 @@ Commands work in private chats and, with `/today@yourbot`, in groups.
 
 1. Set `TEAM_POSTS=true` on Render (so the signup form works) and as the GitHub repository variable `TEAM_POSTS` (so the daily send posts).
 2. A team opens `/teams` on the site, pastes the incoming-webhook address of a Slack or Discord channel and picks an edition. A test message appears in the channel at once. To make a webhook, Slack: api.slack.com/apps, Incoming Webhooks; Discord: channel settings, Integrations, Webhooks.
-3. The next **crawl** run posts the edition to every connected channel, once a day. Each post ends with a "stop these posts" link.
+3. The next **crawl** run started with `send_mail` (the Worker's 06:15 IST dispatch, or the box ticked on a manual run) posts the edition to every connected channel, once a day. Scheduled runs do not post. Each post ends with a "stop these posts" link.
 4. To check by hand without posting: `go run ./cmd/senddigest -dry-run` with `TEAM_POSTS=true` prints what each channel would get.
 5. To remove a team yourself: `delete from team_hooks where id = ...;` in Neon (the address is never shown again, so use the id).
 

@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: "Headline blank · Postpaper", descri
 async function Body() {
   await connection();
   const key = dayKey(new Date());
-  const body = await getDigest({ days: "3", pageSize: 200 }).catch(() => null);
+  // 2 days still holds all of yesterday, and the Worker answers 1, 2 or 7 from its snapshot (3 always went to Render).
+  const body = await getDigest({ days: "2", pageSize: 200 }).catch(() => null);
   const items = (body?.items ?? []).filter((it) => it.is_article).map((it) => ({ id: it.id, title: cleanTitle(it.title), time: it.time }));
   const p = headlineOfDay(items, key);
   if (!p) return <p className="empty">There is no headline puzzle right now. Please try again in a while.</p>;

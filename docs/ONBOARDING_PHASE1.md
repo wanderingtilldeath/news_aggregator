@@ -101,7 +101,7 @@ The backend uses almost only the Go standard library plus five direct dependenci
 
 **Not present (verified by absence in `go.mod` and imports):** Redis or any cache server, Kafka or any queue broker, an ORM, a Go web framework, a mocking library, OpenTelemetry or Prometheus metrics. Observability is logs, `pprof` and `GET /healthz`.
 
-**Doc mismatch.** `README.md` says "40+" sources and its diagram says 43; `sources.json` has 57 entries and `crawl.yml` also says 57. Treat the README number as stale.
+**Source count.** `sources.json` has 57 entries. If a document gives another number, `sources.json` is right.
 
 ## The 20% to learn first
 
